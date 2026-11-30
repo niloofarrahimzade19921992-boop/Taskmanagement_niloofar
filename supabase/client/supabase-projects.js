@@ -69,7 +69,7 @@ $("#requestApproval").disabled=!editable(p);
 $("#publishProject").hidden=!canPublish();$("#publishProject").disabled=!(canPublish()&&st==="approved");
 document.querySelectorAll("#charterForm button,#phaseForm button,#projectForm button").forEach(b=>{const key=b.closest("#projectForm")?"create":b.closest("#phaseForm")?"schedule":"charter";b.hidden=!(canEdit()&&hasPermission(key));b.disabled=!canEdit()||!hasPermission(key)||(key==="create"?false:!editable(p))});
 $("#usersList").textContent=profile?(profile.is_approved?"حساب شما تأیید شده است.":"حساب شما هنوز توسط مدیر تأیید نشده است."):"برای مشاهده پروژه‌ها وارد شوید.";
-renderGantt(p?phases.filter(x=>x.project_id===p.id):[]);renderTaskInbox(p);
+renderGantt(p?phases.filter(x=>Number(x.project_id)===Number(p.id)):[]);renderTaskInbox(p);
 }
 
 function renderTaskInbox(p){
@@ -85,7 +85,7 @@ function ganttUtcDay(value){return Math.floor(Date.parse(String(value).slice(0,1
 function ganttDayLabel(day){return displayDate(new Date(day*86400000).toISOString().slice(0,10))}
 function renderGantt(items){
  ganttCurrentItems=items;
- const valid=items.filter(x=>Number.isFinite(ganttUtcDay(x.start_date))&&Number.isFinite(ganttUtcDay(x.end_date))).sort((a,b)=>ganttUtcDay(a.start_date)-ganttUtcDay(b.start_date));
+ const valid=items.filter(x=>Number.isFinite(ganttUtcDay(x.start_date))&&Number.isFinite(ganttUtcDay(x.end_date))&&ganttUtcDay(x.end_date)>=ganttUtcDay(x.start_date));
  const start=valid.length?Math.min(...valid.map(x=>ganttUtcDay(x.start_date))):null;
  const end=valid.length?Math.max(...valid.map(x=>ganttUtcDay(x.end_date))):null;
  $("#ganttCount").textContent=valid.length.toLocaleString("fa-IR");
@@ -101,9 +101,9 @@ function renderGantt(items){
  const todayLeft=(today-low)/days*100;
  const tickLabels=Array.from({length:tickCount},(_,i)=>'<div class="gantt-axis-tick" style="width:'+tickWidth+'px;flex:none">'+safe(ganttDayLabel(low+i*step))+'</div>').join("");
  const axis='<div class="gantt-axis"><div class="gantt-stage-label">مراحل پروژه</div><div class="gantt-axis-track" style="width:'+trackWidth+'px">'+tickLabels+'<div class="gantt-today-line" style="right:'+todayLeft+'%"></div></div></div>';
- const rows=valid.map((x,i)=>{const s=ganttUtcDay(x.start_date),e=ganttUtcDay(x.end_date),left=(s-low)/days*100,width=Math.max(.4,(e-s+1)/days*100),color=e<today?"#b56e4d":s<=today?"#b18a42":"#31745d";return '<div class="gantt-stage-row"><div class="gantt-stage-label"><strong>'+safe(x.title)+'</strong><small>'+safe(displayDate(x.start_date))+' — '+safe(displayDate(x.end_date))+'</small></div><div class="gantt-stage-track" style="width:'+trackWidth+'px;--gantt-tick-size:'+tickWidth+'px"><button type="button" class="gantt-task-bar" data-gantt-index="'+i+'" title="'+safe(x.title)+' | '+safe(displayDate(x.start_date))+' تا '+safe(displayDate(x.end_date))+'" style="right:'+left+'%;width:'+width+'%;background:'+color+'">'+safe(x.title)+'</button><div class="gantt-today-line" style="right:'+todayLeft+'%"></div></div></div>'}).join("");
+ const rows=items.map((x,i)=>{const s=ganttUtcDay(x.start_date),e=ganttUtcDay(x.end_date);if(!Number.isFinite(s)||!Number.isFinite(e)||e<s)return '<div class="gantt-stage-row"><div class="gantt-stage-track" style="width:'+trackWidth+'px"></div></div>';const left=(s-low)/days*100,width=Math.max(.4,(e-s+1)/days*100),color=e<today?"#b56e4d":s<=today?"#b18a42":"#31745d";return '<div class="gantt-stage-row"><div class="gantt-stage-label"><strong>'+safe(x.title)+'</strong><small>'+safe(displayDate(x.start_date))+' — '+safe(displayDate(x.end_date))+'</small></div><div class="gantt-stage-track" style="width:'+trackWidth+'px;--gantt-tick-size:'+tickWidth+'px"><button type="button" class="gantt-task-bar" data-gantt-index="'+i+'" title="'+safe(x.title)+' | '+safe(displayDate(x.start_date))+' تا '+safe(displayDate(x.end_date))+'" style="right:'+left+'%;width:'+width+'%;background:'+color+'">'+safe(x.title)+'</button><div class="gantt-today-line" style="right:'+todayLeft+'%"></div></div></div>'}).join("");
  $("#gantt").innerHTML=axis+rows;$("#gantt").dataset.sorted="1";$("#ganttDetail").hidden=true;
- $("#gantt")._sortedItems=valid;
+ $("#gantt")._sortedItems=items;
 }
 
 async function action(fn,successMessage){try{await fn();await load();if(successMessage)alert(successMessage)}catch(e){fail(e)}}
@@ -196,6 +196,16 @@ function initJalaliPicker(){
  });
 }
 document.addEventListener("DOMContentLoaded",async()=>{
+const split=$("#scheduleSplit"),divider=$("#scheduleDivider"),tableScroll=$("#scheduleTableScroll"),chartScroll=$("#ganttScroll");
+if(split&&divider&&tableScroll&&chartScroll){
+ const resize=value=>{const n=Math.max(15,Math.min(85,value));split.style.setProperty("--table-width",n+"%");divider.setAttribute("aria-valuenow",String(Math.round(n)));};
+ divider.setAttribute("aria-valuemin","15");divider.setAttribute("aria-valuemax","85");resize(55);
+ divider.addEventListener("pointerdown",e=>{divider.setPointerCapture(e.pointerId);e.preventDefault()});
+ divider.addEventListener("pointermove",e=>{if(!divider.hasPointerCapture(e.pointerId))return;const b=split.getBoundingClientRect();if(b.width)resize((b.right-e.clientX)/b.width*100)});
+ divider.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();resize(e.key==="Home"?15:e.key==="End"?85:Number(divider.getAttribute("aria-valuenow"))+(e.key==="ArrowLeft"?5:-5))});
+ tableScroll.addEventListener("scroll",()=>{if(chartScroll.scrollTop!==tableScroll.scrollTop)chartScroll.scrollTop=tableScroll.scrollTop});
+ chartScroll.addEventListener("scroll",()=>{if(tableScroll.scrollTop!==chartScroll.scrollTop)tableScroll.scrollTop=chartScroll.scrollTop});
+}
 const themeToggle=$("#themeToggle");
 const syncThemeButton=()=>{const dark=document.documentElement.dataset.theme==="dark";themeToggle.setAttribute("aria-pressed",String(dark));themeToggle.setAttribute("aria-label",dark?"فعال‌سازی حالت روشن":"فعال‌سازی حالت تاریک");themeToggle.title=dark?"حالت روشن":"حالت تاریک"};
 themeToggle.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("project-app-theme",next)}catch(e){}syncThemeButton()});
