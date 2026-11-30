@@ -8,14 +8,14 @@ const fmt=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-
 function jalaliParts(date){const o={};for(const p of fmt.formatToParts(date))if(["year","month","day"].includes(p.type))o[p.type]=Number(p.value);return o}
 function displayDate(iso){if(!iso)return "—";const d=new Date(iso+"T12:00:00Z");if(isNaN(d))return safe(iso);const p=jalaliParts(d);return p.year+"/"+String(p.month).padStart(2,"0")+"/"+String(p.day).padStart(2,"0")}
 function gregorianDate(input){
- const raw=faDigits(String(input??"")).replace(/[\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0]/g,"").trim();
- const normalized=raw.replace(/[\\\-.،٫／⁄]/g,"/").replace(/\s*\/\s*/g,"/");
+ const raw=faDigits(String(input??"")).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,"").trim();
+ const normalized=raw.replace(/[\\.\-،٫／⁄∕]/g,"/").replace(/\s+/g,"");
  const m=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(normalized);
- if(!m)throw Error("فرمت تاریخ نامعتبر است. تاریخ را از تقویم شمسی انتخاب کنید (مثلاً ۱۴۰۵/۰۸/۲۹).");
+ if(!m)throw Error("فرمت تاریخ نامعتبر است. تاریخ را از تقویم شمسی انتخاب کنید.");
  const [y,mo,da]=m.slice(1).map(Number);
- if(y<1200||y>1600||mo<1||mo>12||da<1||da>(mo<=6?31:mo<=11?30:30))throw Error("تاریخ شمسی واردشده معتبر نیست.");
- const start=Date.UTC(y+620,0,1);
- for(let i=0;i<740;i++){const d=new Date(start+i*86400000),p=jalaliParts(d);if(p.year===y&&p.month===mo&&p.day===da)return d.toISOString().slice(0,10)}
+ if(y<1200||y>1600||mo<1||mo>12||da<1||da>(mo<=6?31:30))throw Error("تاریخ شمسی واردشده معتبر نیست.");
+ const start=Date.UTC(y+621,2,18);
+ for(let i=0;i<370;i++){const d=new Date(start+i*86400000),p=jalaliParts(d);if(p.year===y&&p.month===mo&&p.day===da)return d.toISOString().slice(0,10)}
  throw Error("تاریخ انتخاب‌شده در تقویم شمسی معتبر نیست.");
 }
 const status={draft:"پیش‌نویس",pending:"در انتظار تأیید",approved:"تأییدشده",rejected:"برگشت‌خورده",published:"منتشرشده"};
