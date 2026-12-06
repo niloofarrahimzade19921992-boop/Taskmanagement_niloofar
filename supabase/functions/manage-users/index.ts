@@ -37,9 +37,9 @@ Deno.serve(async req=>{
    const {data:target,error:targetError}=await admin.from("user_profiles").select("id,is_admin").eq("id",id).maybeSingle();
    if(targetError||!target)return reply({error:"کاربر یافت نشد"},404);
    if(target.is_admin)return reply({error:"مجوزهای مدیر سامانه قابل محدودسازی نیست"},400);
-   const keys=["home","center","create","charter","schedule","approvals","publish","list","trash","users"];
+   const keys=["home","center","create","charter","schedule","tasks","approvals","publish","list","trash","users"];
    const permissions=body.permissions;
-   if(!permissions||typeof permissions!=="object"||Array.isArray(permissions)||Object.keys(permissions).some(k=>!keys.includes(k)||typeof permissions[k]!=="boolean")||Object.keys(permissions).length!==keys.length)return reply({error:"مجوزها نامعتبر هستند"},400);
+   if(!permissions||typeof permissions!=="object"||Array.isArray(permissions)||Object.keys(permissions).some(k=>!keys.includes(k)||typeof permissions[k]!=="boolean")||Object.keys(permissions).length!==keys.length||permissions.users!==false)return reply({error:"مجوزها نامعتبر هستند"},400);
    const {error:upError}=await admin.from("user_permissions").upsert(keys.map(k=>({user_id:id,permission_key:k,allowed:permissions[k]})),{onConflict:"user_id,permission_key"});
    if(upError)throw upError;
    return reply({ok:true});
