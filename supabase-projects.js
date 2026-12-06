@@ -150,7 +150,7 @@ function openPermissionModal(id){
  $("#permissionModalSubtitle").textContent="بخش‌هایی که این کاربر اجازه مشاهده و استفاده از آن‌ها را دارد.";
  $("#permissionModalStatus").textContent="";
  const defaults=k=>["home","center","charter","schedule","list"].includes(k)||(k==="create"&&u.role==="support");
- $("#permissionModalGrid").innerHTML=permKeys.map(k=>'<label class="permission-tile"><input type="checkbox" data-modal-permission="'+k+'" '+((u.permissions?.[k]??defaults(k))?"checked":"")+'><span>'+safe(permissionLabels[k])+'</span></label>').join("");
+ $("#permissionModalGrid").innerHTML=permKeys.map(k=>'<label class="permission-tile" style="background:#fff!important;color:#17231d!important;"><input type="checkbox" data-modal-permission="'+k+'" '+((u.permissions?.[k]??defaults(k))?"checked":"")+'><span class="permission-tile-caption" style="color:#17231d!important;-webkit-text-fill-color:#17231d!important;background:transparent!important;display:block!important;visibility:visible!important;opacity:1!important;font-size:15px!important;font-weight:700!important;line-height:1.6!important;">'+safe(permissionLabels[k]||k)+'</span></label>').join("");
  $("#permissionModal").hidden=false;document.body.style.overflow="hidden";updatePermissionSelectAll();$("#permissionModalClose").focus();
 }
 document.addEventListener("click",e=>{const btn=e.target.closest("[data-open-permissions]");if(btn)openPermissionModal(btn.dataset.openPermissions)});
