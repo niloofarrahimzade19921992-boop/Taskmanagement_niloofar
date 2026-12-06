@@ -36,6 +36,16 @@ function activityInsertPosition(items,mode,anchor){
  return {parent_phase_id:parent,sort_order:(siblings.length?phaseRank(siblings[siblings.length-1]):0)+1024};
 }
 const projectActivities=p=>p?phases.filter(x=>String(x.project_id)===String(p.id)):[];
+let scheduleInsert={mode:"append",anchor:null},scheduleSaving=false;
+const scheduleMenu=document.createElement("div");
+scheduleMenu.id="scheduleRowMenu";scheduleMenu.hidden=true;scheduleMenu.setAttribute("role","dialog");scheduleMenu.setAttribute("aria-label","عملیات فعالیت");document.body.appendChild(scheduleMenu);
+let scheduleMenuRow=null;
+function closeScheduleMenu(restoreFocus=false){
+ const old=scheduleMenuRow;if(old)old.setAttribute("aria-expanded","false");
+ scheduleMenuRow=null;scheduleMenu.hidden=true;
+ if(restoreFocus&&old?.isConnected)old.focus({preventScroll:true});
+}
+
 const editable=p=>p&&["draft","rejected"].includes(p.workflow_status)&&canEdit();
 const permissionLabels={home:"صفحه اصلی",center:"مرکز پروژه",create:"ایجاد پروژه",charter:"منشور پروژه",schedule:"زمان‌بندی",tasks:"کارتابل وظایف",approvals:"کارتابل تأییدات",publish:"انتشار پروژه",list:"فهرست پروژه‌ها",trash:"پروژه‌های حذف‌شده",users:"مدیریت کاربران"};
 const defaultPermission=k=>["home","center","charter","schedule","list","tasks"].includes(k)||(k==="create"&&profile?.role==="support");
@@ -348,15 +358,6 @@ $("#ganttScale").addEventListener("change",e=>{ganttScale=e.target.value;renderG
 $("#ganttToday").addEventListener("click",()=>{const scroller=$("#ganttScroll"),line=$("#gantt .gantt-today-line");if(line){const x=line.getBoundingClientRect().left-scroller.getBoundingClientRect().left+scroller.scrollLeft;scroller.scrollTo({left:Math.max(0,x-scroller.clientWidth/2),behavior:"smooth"})}});
 $("#gantt").addEventListener("click",e=>{const btn=e.target.closest("[data-gantt-index]");if(!btn)return;const x=$("#gantt")._sortedItems?.[Number(btn.dataset.ganttIndex)];if(!x)return;const s=ganttUtcDay(x.start_date),en=ganttUtcDay(x.end_date),today=Math.floor(Date.now()/86400000);$("#ganttDetail").hidden=false;$("#ganttDetail").innerHTML='<h4>'+safe(x.title)+'</h4><p>شروع: '+safe(displayDate(x.start_date))+' | پایان: '+safe(displayDate(x.end_date))+'</p><p>مدت برنامه‌ریزی‌شده: '+(en-s+1).toLocaleString("fa-IR")+' روز</p><p>وضعیت زمانی: '+(en<today?"تاریخ پایان گذشته":s>today?"هنوز شروع نشده":"در بازه برنامه‌ریزی‌شده")+'</p>';});
 const scheduleForm=$("#scheduleActivityForm");
-let scheduleInsert={mode:"append",anchor:null},scheduleSaving=false;
-const scheduleMenu=document.createElement("div");
-scheduleMenu.id="scheduleRowMenu";scheduleMenu.hidden=true;scheduleMenu.setAttribute("role","dialog");scheduleMenu.setAttribute("aria-label","عملیات فعالیت");document.body.appendChild(scheduleMenu);
-let scheduleMenuRow=null;
-function closeScheduleMenu(restoreFocus=false){
- const old=scheduleMenuRow;if(old)old.setAttribute("aria-expanded","false");
- scheduleMenuRow=null;scheduleMenu.hidden=true;
- if(restoreFocus&&old?.isConnected)old.focus({preventScroll:true});
-}
 function openScheduleMenu(rowEl,event){
  if(!canChangeSchedule(current()))return;
  if(scheduleMenuRow===rowEl&&!scheduleMenu.hidden){closeScheduleMenu();return;}
