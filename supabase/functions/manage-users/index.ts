@@ -23,7 +23,7 @@ Deno.serve(async req=>{
   }
   if(body.action==="create"){
    const email=String(body.email||"").trim(),password=String(body.password||""),name=String(body.full_name||"").trim(),role=String(body.role||"responsible");
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||!name||!["responsible","support","manager"].includes(role))return reply({error:"نام، ایمیل، رمز حداقل ۸ کاراکتری و نقش معتبر لازم است"},400);
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||!name||!["responsible","support","employer"].includes(role))return reply({error:"نام، ایمیل، رمز حداقل ۸ کاراکتری و نقش معتبر لازم است"},400);
    const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{full_name:name}});
    if(error)return reply({error:error.message},400);
    const id=data.user.id;
@@ -46,7 +46,10 @@ Deno.serve(async req=>{
   }
   if(body.action==="update"){
    const id=String(body.id||"");if(id===user.id)return reply({error:"نقش یا وضعیت حساب خودتان را از این بخش تغییر ندهید"},400);
-   const role=String(body.role||"responsible");if(!["responsible","support","manager"].includes(role)||typeof body.is_approved!=="boolean")return reply({error:"اطلاعات نامعتبر است"},400);
+   const role=String(body.role||"responsible");if(!["responsible","support","employer"].includes(role)||typeof body.is_approved!=="boolean")return reply({error:"اطلاعات نامعتبر است"},400);
+   const {data:target,error:targetError}=await admin.from("user_profiles").select("id,is_admin").eq("id",id).maybeSingle();
+   if(targetError||!target)return reply({error:"کاربر یافت نشد"},404);
+   if(target.is_admin)return reply({error:"نقش یا وضعیت مدیر سامانه از این بخش قابل تغییر نیست"},400);
    const {error}=await admin.from("user_profiles").update({role,is_approved:body.is_approved}).eq("id",id);
    if(error)throw error;return reply({ok:true});
   }
