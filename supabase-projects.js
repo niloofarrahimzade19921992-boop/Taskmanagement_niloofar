@@ -150,52 +150,14 @@ async function adminRequest(body){
  return result;
 }
 let adminUsersCache=[],editingPermissionsUser=null;
-let membershipRequest=0;
-function refreshMembershipProjects(){
- const panel=$("#projectMemberPanel"),select=$("#memberProjectSelect");panel.hidden=!canApprove();
- if(!canApprove())return;
- const prev=select.value;
- select.innerHTML='<option value="">انتخاب پروژه</option>'+projects.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name||"پروژه بدون نام")+'</option>').join("");
- if(projects.some(p=>String(p.id)===prev))select.value=prev;
- loadProjectMembers();
-}
-async function loadProjectMembers(){
- const req=++membershipRequest,select=$("#memberProjectSelect"),id=select.value,list=$("#memberUserList"),save=$("#memberSave"),status=$("#memberStatus");
- list.innerHTML="";save.disabled=true;status.textContent="";
- if(!id||!canApprove())return;
- status.textContent="در حال دریافت کاربران پروژه...";
- try{
-  const rows=await run(sb.from("project_members").select("user_id").eq("project_id",id));
-  if(req!==membershipRequest||select.value!==id||!canApprove())return;
-  const assigned=new Set(rows.map(m=>m.user_id));
-  const members=adminUsersCache.filter(u=>!u.is_admin||assigned.has(u.id));
-  list.innerHTML=members.map(u=>'<label><input type="checkbox" data-project-member="'+safe(u.id)+'" '+(assigned.has(u.id)?"checked":"")+'><span>'+safe(u.full_name?.trim()||"کاربر بدون نام")+(u.is_approved?"":" (غیرفعال)")+(u.is_admin?" (مدیر)":"")+'</span></label>').join("")||"کاربری برای تخصیص وجود ندارد.";
-  status.textContent="افرادی که باید این پروژه را ببینند انتخاب کنید. ایجادکننده و مسئول فعالیت‌های پروژه به‌صورت خودکار دسترسی دارند.";
-  save.disabled=false;
- }catch(e){if(req===membershipRequest)status.textContent="خطا: "+e.message;}
-}
-$("#memberProjectSelect").addEventListener("change",loadProjectMembers);
-$("#memberSave").addEventListener("click",async()=>{
- const select=$("#memberProjectSelect"),id=select.value,save=$("#memberSave"),status=$("#memberStatus");
- if(!id||!canApprove()||save.disabled)return;
- const ids=[...document.querySelectorAll("#memberUserList input:checked")].map(x=>x.dataset.projectMember);
- save.disabled=true;select.disabled=true;status.textContent="در حال ذخیره...";
- try{
-  const ok=await run(sb.rpc("pm_set_project_members",{p_project_id:Number(id),p_user_ids:ids}));
-  if(!ok)throw Error("ذخیره انجام نشد");
-  if(select.value===id){await loadProjectMembers();status.textContent="✓ تخصیص پروژه ذخیره شد";}
- }catch(e){status.textContent="خطا: "+e.message;save.disabled=false;}
- finally{select.disabled=false;}
-});
 async function refreshAdminUsers(){
  const box=$("#adminUsers"),list=$("#usersList"),loading=$("#usersLoading");
  box.style.display=canApprove()?"block":"none";
- if(!canApprove()){$("#projectMemberPanel").hidden=true;membershipRequest++;list.textContent=user?"فقط مدیر سامانه امکان مدیریت کاربران را دارد.":"ابتدا وارد شوید.";return}
+ if(!canApprove()){list.textContent=user?"فقط مدیر سامانه امکان مدیریت کاربران را دارد.":"ابتدا وارد شوید.";return}
  list.textContent="";loading.style.display="block";$("#usersTable").innerHTML="";
  try{
  const result=await adminRequest({action:"list"});
  adminUsersCache=result.users;
- refreshMembershipProjects();
  $("#usersTable").innerHTML=result.users.map(u=>{
  const defaults=k=>["home","center","charter","schedule","list"].includes(k)||(k==="create"&&u.role==="support");
  const permitted=Object.entries(permissionLabels).filter(([k])=>k!=="users").filter(([k])=>u.permissions?.[k]??defaults(k)).length;
