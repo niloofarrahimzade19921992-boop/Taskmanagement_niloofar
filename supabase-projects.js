@@ -73,7 +73,7 @@ await refreshInbox(false);
 render();
 if(document.querySelector(".page#users.active"))refreshAdminUsers();
 }
-async function refreshInbox(draw=true){const generation=++inboxRequest,uid=user?.id;assignmentError="";if(!uid||!hasPermission("tasks")){inbox=[];if(draw)renderTaskInbox(current());return false}let result;try{for(let attempt=0;attempt<3;attempt++){result=await sb.rpc("pm_my_inbox");if(!result.error||!/network|fetch|timeout/i.test(result.error.message||""))break;await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));}}catch(error){result={error}}if(generation!==inboxRequest||user?.id!==uid)return;if(!result?.error)inbox=result?.data||[];assignmentError=result?.error?(/network|fetch|timeout/i.test(result.error.message||"")?"ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.":result.error.message):"";if(draw)renderTaskInbox(current());return !result?.error;}
+async function refreshInbox(draw=true){const generation=++inboxRequest,uid=user?.id;assignmentError="";if(!uid||!hasPermission("tasks")){inbox=[];drawTaskBadge();if(draw)renderTaskInbox(current());return false}let result;try{for(let attempt=0;attempt<3;attempt++){result=await sb.rpc("pm_my_inbox");if(!result.error||!/network|fetch|timeout/i.test(result.error.message||""))break;await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));}}catch(error){result={error}}if(generation!==inboxRequest||user?.id!==uid)return;if(!result?.error)inbox=result?.data||[];drawTaskBadge();assignmentError=result?.error?(/network|fetch|timeout/i.test(result.error.message||"")?"ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.":result.error.message):"";if(draw)renderTaskInbox(current());return !result?.error;}
 let projectNavActive=false;let calendarOffset=0;
 function show(page,historyMode="push"){if(page==="projectDetailPage")projectNavActive=true;else if(!["charter","schedule","tasks","publish"].includes(page))projectNavActive=false;if(!user||!profile?.is_approved){document.getElementById("authScreen").hidden=false;return}if(!hasPermission(page))page=Object.keys(permissionLabels).find(hasPermission)||"home";const previous=history.state;const parent=previous?.page==="siteSettings"||previous?.page==="projectServerSettings"?previous.page:previous?.settingsParent;const next={projectApp:true,page,projectId:selected,projectNavActive,settingsParent:parent};const back=$("#"+page+" [data-settings-back]");if(back)back.textContent="بازگشت";if(historyMode==="push"){if(!previous?.projectApp){const active=document.querySelector(".page.active")?.id||"home";history.replaceState({projectApp:true,page:active,projectId:selected},"",location.href); }if(history.state?.page!==page||String(history.state?.projectId)!==String(selected))history.pushState(next,"",location.href);}else if(historyMode==="replace"){history.replaceState(next,"",location.href);} document.querySelectorAll(".page").forEach(e=>e.classList.toggle("active",e.id===page));const center=document.getElementById("projectDetailPage"),charter=document.getElementById("charter"),schedule=document.getElementById("schedule"),main=center.parentElement;for(const [node,key] of [[charter,"charter"],[schedule,"schedule"],[$("#tasks"),"tasks"],[$("#publish"),"publish"]]){const detail=page==="projectDetailPage"||(["charter","schedule","tasks","publish"].includes(page)&&current()&&projectNavActive);if(detail&&current()&&hasPermission("center")){center.appendChild(node);node.classList.toggle("active",hasPermission(key)&&key===(page==="projectDetailPage"?"charter":page));}else{main.appendChild(node);node.classList.toggle("active",page===key);}}center.classList.toggle("active",!!current()&&hasPermission("center")&&(page==="projectDetailPage"||projectNavActive&&["charter","schedule","tasks","publish"].includes(page)));document.querySelectorAll(".nav").forEach(e=>e.classList.toggle("active",e.dataset.page===page));render();if(page==="home")drawCalendar();if(page==="users")refreshAdminUsers();if(["projectAudit","taskAudit"].includes(page))loadAudit(page);if(page==="tasks")refreshInbox().catch(fail);if(page==="approvals")refreshApprovalNotifications();window.scrollTo(0,0)}
 window.addEventListener("popstate",event=>{if(!user||!profile?.is_approved||recoveryMode)return;const state=event.state;projectNavActive=!!state?.projectNavActive;if(state?.projectApp&&state.projectId!=null&&projects.some(p=>String(p.id)===String(state.projectId)))selected=state.projectId;show(state?.projectApp&&hasPermission(state.page)?state.page:"home","none");});
@@ -156,6 +156,20 @@ function renderPersonalNotes(authorized){
 function validDisplayName(value){const name=typeof value==="string"?value.trim():"";return name&&name.length<=80&&!name.includes("@")?name:""}
 
 let approvalsSnapshot=null,approvalRefreshGeneration=0,approvalRefreshBusy=false;
+
+function drawTaskBadge(){
+ const btn=$('#sidebarNav .nav[data-page="tasks"]');if(!btn)return;
+ let badge=btn.querySelector(".task-notification-count");
+ if(!badge){badge=document.createElement("span");badge.className="task-notification-count approval-notification-count";badge.hidden=true;badge.setAttribute("aria-hidden","true");btn.append(badge)}
+ const count=hasPermission("tasks")?inbox.filter(t=>Number(t.progress||0)<100).length:0;
+ const label=btn.querySelector(".sidebar-nav-label")?.textContent||"کارتابل وظایف";
+ badge.hidden=!count;badge.textContent=count?count.toLocaleString("fa-IR"):"";btn.title=count?label+" — "+count.toLocaleString("fa-IR")+" وظیفه تکمیل‌نشده":label;btn.setAttribute("aria-label",btn.title);
+}
+let taskNotificationBusy=false;
+async function refreshTaskNotifications(){
+ if(taskNotificationBusy||document.hidden||!hasPermission("tasks"))return;
+ taskNotificationBusy=true;try{await refreshInbox(false);drawTaskBadge()}catch(err){console.warn("Task count refresh failed",err)}finally{taskNotificationBusy=false}
+}
 function drawApprovalBadge(rows){
  const btn=$('#sidebarNav .nav[data-page="approvals"]');if(!btn)return;
  let badge=btn.querySelector(".approval-notification-count");
@@ -209,6 +223,7 @@ renderGantt(orderedActivities(projectActivities(p)));renderTaskInbox(p);
 }
 
 function renderTaskInbox(p){
+ drawTaskBadge();
  const rows=$("#tasksRows");if(!rows)return;
  const publish=$("#publishProjectSelect");if(publish){publish.innerHTML='<option value="">انتخاب پروژه</option>'+projects.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+'</option>').join("");publish.value=p?.id??"";}
  $("#tasksProjectLabel").textContent="وظایف واگذارشده به من ("+inbox.length.toLocaleString("fa-IR")+")";
@@ -497,7 +512,7 @@ scheduleForm.addEventListener("submit",async e=>{e.preventDefault();if(scheduleS
 },"فعالیت ذخیره شد");}finally{scheduleSaving=false;}});
 $("#requestApproval").addEventListener("click",()=>action(async()=>{const p=current();if(!hasPermission("charter")||!editable(p)||!p.objective?.trim())throw Error("ابتدا منشور را ذخیره کنید");await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).select())}));
 ["publishScheduleButton","publishApprovalsButton"].forEach(id=>document.getElementById(id)?.addEventListener("click",()=>{if(!canPublish())return alert("مجوز انتشار ندارید");alert("انتشار این بخش پس از تکمیل ذخیره‌سازی و گردش کار آن در دیتابیس فعال می‌شود.")}));$("#publishProject").addEventListener("click",()=>action(async()=>{const p=current();if(!canPublish()||p?.workflow_status!=="approved")throw Error("تأیید مدیر لازم است");const saved=await run(sb.from("projects").update({workflow_status:"published"}).eq("id",p.id).select("id"));if(!saved?.length)throw Error("انتشار ثبت نشد")}));
-setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);
+setInterval(refreshTaskNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTaskNotifications()});window.addEventListener("focus",refreshTaskNotifications);setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);
 let authInitialized=false;
 const finishAuthBoot=()=>{const boot=$("#authBoot");if(boot)boot.hidden=true;authInitialized=true};
 const banner=new Image();banner.onload=()=>document.querySelector(".auth-backdrop")?.classList.add("image-ready");banner.src="home-banner.png";try{const {data,error}=await sb.auth.getUser();if(error&&/invalid.*token|session.*missing/i.test(error.message||""))await sb.auth.signOut();user=data?.user||null;if(recoveryMode||new URLSearchParams(location.search).get("auth")==="recovery"){showRecovery();return}await load()}catch(e){user=null;profile=null;try{render()}catch(renderError){console.error("Startup render failed",renderError);const screen=$("#authScreen");if(screen)screen.hidden=false;const layout=$(".layout"),header=$("header");if(layout)layout.style.visibility="hidden";if(header)header.style.visibility="hidden"}fail(e)}finally{finishAuthBoot()}
