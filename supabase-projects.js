@@ -361,71 +361,51 @@ async function adminRequest(body){
  if(!response.ok||result.error)throw Error(result.error||"خطای سرور");
  return result;
 }
-let adminUsersCache=[],editingPermissionsUser=null;
+let adminUsersCache=[],editingPermissionsUser=null,adminScopeCache=new Map();
+const displayAdminName=u=>u.full_name?.trim()||u.email||"کاربر بدون نام";
 async function refreshAdminUsers(){
- const box=$("#adminUsers"),list=$("#usersList"),loading=$("#usersLoading");
+ const box=$("#adminUsers"),list=$("#usersList"),loading=$("#usersLoading"),save=$("#usersScopeSave");
  box.style.display=canApprove()?"block":"none";
  if(!canApprove()){list.textContent=user?"فقط مدیر سامانه امکان مدیریت کاربران را دارد.":"ابتدا وارد شوید.";return}
- list.textContent="";loading.style.display="block";$("#usersTable").innerHTML="";
+ list.textContent="";loading.style.display="block";$("#usersTable").innerHTML="";save.disabled=true;
  try{
- const result=await adminRequest({action:"list"});
- adminUsersCache=result.users;renderOrgAccessUsers();
+ const [result,scope]=await Promise.all([adminRequest({action:"list"}),run(sb.rpc("pm_admin_scope_users"))]);
+ adminUsersCache=result.users;adminScopeCache=new Map((scope||[]).map(x=>[x.user_id,x]));
  $("#usersTable").innerHTML=result.users.map(u=>{
- const defaults=k=>["home","center","charter","schedule","list"].includes(k)||(k==="create"&&u.role==="support");
- const permitted=Object.entries(permissionLabels).filter(([k])=>k!=="users").filter(([k])=>u.permissions?.[k]??defaults(k)).length;
- return '<tr><td>'+safe(u.full_name?.trim()||"کاربر")+'</td><td>'+(u.is_admin?'مدیر سامانه':'<select data-user-role="'+safe(u.id)+'"><option value="responsible" '+(u.role==="responsible"?"selected":"")+'>کاربر عادی</option><option value="employer" '+(u.role==="employer"?"selected":"")+'>کارفرما</option><option value="support" '+(u.role==="support"?"selected":"")+'>پشتیبان</option></select>')+'</td><td><input type="checkbox" data-user-approved="'+safe(u.id)+'" '+(u.is_approved?"checked":"")+' '+(u.is_admin?"disabled":"")+'></td><td>'+(u.is_admin?'<span>دسترسی کامل</span>':'<button type="button" class="permission-action" data-open-permissions="'+safe(u.id)+'" aria-label="تنظیم دسترسی‌های '+safe(u.full_name?.trim()||"کاربر")+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg> دسترسی‌ها <small>('+permitted+')</small></button>')+'</td><td>'+(u.is_admin?"مدیر سامانه":'<button type="button" data-save-user="'+safe(u.id)+'">ذخیره نقش و وضعیت</button>')+'</td></tr>'
+ const access=adminScopeCache.get(u.id);if(!access)throw Error("مجوز کاربر دریافت نشد");
+ const disabled=u.is_admin?"disabled":"";
+ const managerOptions='<option value="">بدون مدیر مستقیم</option>'+result.users.filter(a=>a.id!==u.id&&(a.is_approved||a.id===access.manager_id)).map(a=>'<option value="'+safe(a.id)+'" '+(a.id===access.manager_id?"selected":"")+'>'+safe(displayAdminName(a))+'</option>').join("");
+ const role=u.is_admin?'مدیر سامانه':'<select data-user-role="'+safe(u.id)+'"><option value="responsible" '+(u.role==="responsible"?"selected":"")+'>کاربر عادی</option><option value="employer" '+(u.role==="employer"?"selected":"")+'>کارفرما</option><option value="support" '+(u.role==="support"?"selected":"")+'>پشتیبان</option></select>';
+ const name=u.is_admin?safe(displayAdminName(u)):'<button type="button" class="user-name-link" data-open-permissions="'+safe(u.id)+'" title="دسترسی بخش‌های سامانه">'+safe(displayAdminName(u))+'</button>';
+ return '<tr data-user-scope-row="'+safe(u.id)+'"><td>'+name+'</td><td>'+role+'</td><td><select data-user-manager aria-label="مدیر مستقیم '+safe(displayAdminName(u))+'" '+disabled+'>'+managerOptions+'</select></td><td><input type="checkbox" data-user-approved="'+safe(u.id)+'" aria-label="فعال بودن '+safe(displayAdminName(u))+'" '+(u.is_approved?"checked":"")+' '+disabled+'></td><td><input type="checkbox" data-user-read aria-label="خواندن '+safe(displayAdminName(u))+'" '+(access.allow_read?"checked":"")+' '+disabled+'></td><td><input type="checkbox" data-user-edit aria-label="ویرایش '+safe(displayAdminName(u))+'" '+(access.allow_edit?"checked":"")+' '+disabled+'></td></tr>';
  }).join("");
+ save.disabled=false;
  }catch(e){$("#userAdminStatus").textContent="خطا در دریافت کاربران: "+e.message}finally{loading.style.display="none"}
 }
-
-
-let orgAccessSnapshot=null,orgAccessChanges=new Map(),orgAccessGeneration=0;
-function renderOrgAccessUsers(){
- const sel=$("#orgAccessUser");if(!sel)return;
- const existing=sel.value;sel.replaceChildren(new Option("انتخاب کاربر",""));
- for(const u of adminUsersCache)sel.add(new Option((u.full_name?.trim()||"کاربر")+(u.is_admin?" — مدیر سامانه":""),u.id));
- sel.value=adminUsersCache.some(u=>u.id===existing)?existing:"";
- if(sel.value)loadOrgAccess();else $("#orgAccessDetails").hidden=true;
-}
-async function loadOrgAccess(){
- const id=$("#orgAccessUser").value,seq=++orgAccessGeneration,detail=$("#orgAccessDetails"),msg=$("#orgAccessStatus");
- orgAccessChanges.clear();orgAccessSnapshot=null;detail.hidden=true;msg.textContent="";
- if(!id||!canApprove())return;
- msg.textContent="در حال دریافت دسترسی‌ها...";
- try{
-  const snapshot=await run(sb.rpc("pm_admin_access_snapshot",{p_user:id}));
-  if(seq!==orgAccessGeneration||$("#orgAccessUser").value!==id)return;
-  orgAccessSnapshot=snapshot;const u=adminUsersCache.find(x=>x.id===id),manager=$("#orgDirectManager");
-  manager.replaceChildren(new Option("بدون مدیر مستقیم",""));
-  for(const a of adminUsersCache.filter(a=>a.id!==id&&a.is_approved))manager.add(new Option(a.full_name?.trim()||"کاربر",a.id));
-  manager.value=snapshot.manager_id||"";manager.disabled=!!u?.is_admin;$("#orgAccessSave").disabled=!!u?.is_admin;
-  $("#orgAccessRows").innerHTML=snapshot.projects.map(p=>'<tr data-access-project="'+safe(p.id)+'"><td>'+safe(p.name)+'</td><td><input type="checkbox" data-access-read aria-label="خواندن '+safe(p.name)+'" '+(p.can_read?"checked":"")+' '+(u?.is_admin||p.required_read?"disabled":"")+'></td><td><input type="checkbox" data-access-edit aria-label="ویرایش '+safe(p.name)+'" '+(p.can_edit?"checked":"")+' '+(u?.is_admin?"disabled":"")+'></td><td><span data-access-source>'+ (p.manual?"دستی":"پیش‌فرض")+'</span> '+(!u?.is_admin?'<button type="button" class="secondary" data-access-reset>بازنشانی</button>':'')+'</td></tr>').join("")||'<tr><td colspan="4">پروژه‌ای ثبت نشده است.</td></tr>';
-  detail.hidden=false;msg.textContent=u?.is_admin?"مدیر سامانه دسترسی کامل دارد.":"";
- }catch(e){if(seq===orgAccessGeneration)msg.textContent="خطا: "+e.message;}
-}
-$("#orgAccessUser").addEventListener("change",loadOrgAccess);
-$("#orgAccessRows").addEventListener("change",e=>{
- const row=e.target.closest("[data-access-project]");if(!row||!orgAccessSnapshot)return;
- const rd=row.querySelector("[data-access-read]"),ed=row.querySelector("[data-access-edit]");
- if(e.target===ed&&ed.checked)rd.checked=true;if(e.target===rd&&!rd.checked)ed.checked=false;
- orgAccessChanges.set(Number(row.dataset.accessProject),{id:Number(row.dataset.accessProject),read:rd.checked,edit:ed.checked});
- row.querySelector("[data-access-source]").textContent="دستی (ذخیره نشده)";
+$("#usersTable").addEventListener("change",e=>{
+ const row=e.target.closest("[data-user-scope-row]");if(!row)return;
+ const rd=row.querySelector("[data-user-read]"),ed=row.querySelector("[data-user-edit]");
+ if(e.target===ed&&ed.checked)rd.checked=true;
+ if(e.target===rd&&!rd.checked)ed.checked=false;
+ row.classList.add("user-scope-dirty");
 });
-$("#orgAccessRows").addEventListener("click",e=>{
- const reset=e.target.closest("[data-access-reset]");if(!reset)return;
- const row=reset.closest("[data-access-project]"),id=Number(row.dataset.accessProject);
- orgAccessChanges.set(id,{id,reset:true});row.querySelector("[data-access-source]").textContent="بازگشت به پیش‌فرض پس از ذخیره";
-});
-$("#orgAccessSave").addEventListener("click",async()=>{
- const id=$("#orgAccessUser").value,btn=$("#orgAccessSave"),msg=$("#orgAccessStatus");
- if(!id||!canApprove()||!orgAccessSnapshot||!confirm("ارتباط سازمانی و دسترسی‌های این کاربر ذخیره شود؟"))return;
+$("#usersScopeSave").addEventListener("click",async()=>{
+ if(!canApprove())return;
+ const rows=[...$("#usersTable").querySelectorAll(".user-scope-dirty")],btn=$("#usersScopeSave"),msg=$("#userAdminStatus");
+ if(!rows.length){msg.textContent="تغییری برای ذخیره وجود ندارد.";return}
+ if(!confirm("تغییرات دسترسی و ساختار سازمانی ذخیره شود؟"))return;
  btn.disabled=true;msg.textContent="در حال ذخیره...";
- try{
-  await run(sb.rpc("pm_admin_save_access",{p_user:id,p_manager:$("#orgDirectManager").value||null,p_changes:[...orgAccessChanges.values()]}));
-  await loadOrgAccess();msg.textContent="✓ دسترسی‌ها ذخیره شدند.";
- }catch(e){msg.textContent="خطا: "+e.message;btn.disabled=false;}
+ const errors=[];
+ for(const row of rows){
+  const id=row.dataset.userScopeRow,u=adminUsersCache.find(x=>x.id===id),old=adminScopeCache.get(id);if(!u||!old||u.is_admin)continue;
+  const manager=row.querySelector("[data-user-manager]").value||null,rd=row.querySelector("[data-user-read]").checked,ed=row.querySelector("[data-user-edit]").checked,role=row.querySelector("[data-user-role]").value,approved=row.querySelector("[data-user-approved]").checked;
+  try{
+   if(manager!==(old.manager_id||null)||rd!==old.allow_read||ed!==old.allow_edit)await run(sb.rpc("pm_admin_save_scope",{p_user:id,p_manager:manager,p_read:rd,p_edit:ed}));
+   if(role!==u.role||approved!==u.is_approved)await adminRequest({action:"update",id,role,is_approved:approved});
+  }catch(e){errors.push(displayAdminName(u)+": "+e.message);}
+ }
+ await refreshAdminUsers();msg.textContent=errors.length?"بعضی تغییرات ثبت نشد: "+errors.join("؛ "):"✓ تغییرات ذخیره شدند.";
 });
-
 const permKeys=Object.keys(permissionLabels).filter(k=>k!=="users");
 function updatePermissionSelectAll(){const inputs=[...document.querySelectorAll("#permissionModalGrid input")],n=inputs.filter(x=>x.checked).length,all=$("#permissionSelectAll");all.checked=n===inputs.length;all.indeterminate=n>0&&n<inputs.length;$("#permissionCount").textContent=n+" از "+inputs.length+" دسترسی"}
 function closePermissionModal(){editingPermissionsUser=null;$("#permissionModal").hidden=true;document.body.style.overflow=""}
