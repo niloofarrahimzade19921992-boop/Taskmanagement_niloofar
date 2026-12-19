@@ -226,7 +226,7 @@ function drawApprovalBadge(rows){
  const btn=$('#sidebarNav .nav[data-page="approvals"]');if(!btn)return;
  let badge=btn.querySelector(".approval-notification-count");
  if(!badge){badge=document.createElement("span");badge.className="approval-notification-count";badge.hidden=true;badge.setAttribute("aria-hidden","true");btn.append(badge)}
- const count=canDecide()?rows.length:0,label=btn.querySelector(".sidebar-nav-label")?.textContent||"کارتابل تأییدات پروژه";
+ const count=canDecide()?rows.length:0,label=btn.querySelector(".sidebar-nav-label")?.textContent||"کارتابل تأییدات";
  badge.hidden=!count;badge.textContent=count?count.toLocaleString("fa-IR"):"";btn.title=count?label+" — "+count.toLocaleString("fa-IR")+" در انتظار تأیید":label;btn.setAttribute("aria-label",btn.title);
 }
 function drawApprovals(){
