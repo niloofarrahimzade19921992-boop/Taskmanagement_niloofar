@@ -88,7 +88,7 @@ window.addEventListener("popstate",event=>{if(!user||!profile?.is_approved||reco
 function initProjectLayout(){
  if($("#homePersianCalendar"))return;
  const recent=$("#recentProjects");
- if(recent){const panel=recent.closest(".panel");panel.innerHTML='<div class="panel-heading"><h3>تقویم</h3><strong id="calendarMonth"></strong></div><div class="ifa-calendar-nav" dir="rtl"><button type="button" class="secondary" id="calendarPrev">ماه قبل</button><div class="ifa-calendar-today"><span id="calendarToday" class="badge"></span><button type="button" class="secondary" id="calendarReset">امروز</button></div><button type="button" class="secondary" id="calendarNext">ماه بعد</button></div><div id="homePersianCalendar" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:16px;text-align:center"></div>';
+ if(recent){const panel=recent.closest(".panel");panel.innerHTML='<div class="panel-heading"><h3>تقویم</h3></div><div class="ifa-calendar-nav" dir="rtl"><button type="button" class="secondary" id="calendarPrev">ماه قبل</button><div class="ifa-calendar-today"><span id="calendarToday" class="badge"></span><button type="button" class="secondary" id="calendarReset">امروز</button></div><button type="button" class="secondary" id="calendarNext">ماه بعد</button></div><div id="calendarMonth" hidden aria-live="polite" style="text-align:center;font-weight:600;margin-top:8px;font-size:13px"></div><div id="homePersianCalendar" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:16px;text-align:center"></div>';
  $("#calendarPrev").onclick=()=>{calendarOffset--;drawCalendar()};$("#calendarNext").onclick=()=>{calendarOffset++;drawCalendar()};$("#calendarReset").onclick=()=>{calendarOffset=0;drawCalendar()};}
  const info=document.createElement("div");info.id="charterFullInfo";info.className="panel";$(".charter-summary").after(info);
  const save=$("#saveCharterButton");if(save)save.remove();$(".charter-heading-actions").append($("#charterDeleteButton"));initSettingsMenu();
@@ -184,7 +184,7 @@ function drawCalendar(){
  const now=new Date(),date=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now),parts=Object.fromEntries(date.map(x=>[x.type,x.value])),today=new Date(Date.UTC(+parts.year,+parts.month-1,+parts.day,12)),j=jalaliParts(today),index=j.year*12+j.month-1+calendarOffset,y=Math.floor(index/12),m=index%12+1;
  const first=new Date(gregorianDate(y+"/"+m+"/1")+"T12:00:00Z"),next=new Date(gregorianDate((m===12?y+1:y)+"/"+(m===12?1:m+1)+"/1")+"T12:00:00Z"),count=Math.round((next-first)/86400000),offset=(first.getUTCDay()+1)%7;
  $("#calendarToday").textContent=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{weekday:"long",year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Tehran"}).format(now);
- $("#calendarMonth").textContent=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",timeZone:"UTC"}).format(first);
+ $("#calendarMonth").textContent=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",timeZone:"UTC"}).format(first);$("#calendarMonth").hidden=calendarOffset===0;
  const fixed={1:[1,2,3,4,12,13],3:[14,15],11:[22],12:[29]};
  const holidays1405={1:[24],3:[3,6,14],4:[3,4],5:[13,21,22,30],6:[8],8:[22],10:[2,16],11:[4],12:[9,19,20]};
  const isHoliday=d=>(offset+d-1)%7===6||(fixed[m]||[]).includes(d)||(y===1405&&(holidays1405[m]||[]).includes(d));
