@@ -1,0 +1,1 @@
+alter table public.user_profiles validate constraint user_profiles_full_name_required;
