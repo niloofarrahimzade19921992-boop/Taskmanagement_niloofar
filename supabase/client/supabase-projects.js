@@ -487,8 +487,29 @@ const syncThemeButton=()=>{const dark=document.documentElement.dataset.theme==="
 themeToggle.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("project-app-theme",next)}catch(e){}syncThemeButton()});
 syncThemeButton();
 const appLayout=$("#appLayout"),sidebarToggle=$("#sidebarToggle");
-const navIcons={home:"⌂",center:"▣",create:"＋",charter:"▤",schedule:"▥",approvals:"◉",publish:"⇧",list:"☷",trash:"▢",users:"♙"};
-document.querySelectorAll("#sidebarNav .nav").forEach(btn=>{const label=btn.textContent.trim().replace(/^[⌂▣＋▤▥◉⇧☷▢♙]\s*/u,"");const icon=navIcons[btn.dataset.page]||"•";btn.textContent="";const i=document.createElement("span");i.className="sidebar-nav-icon";i.setAttribute("aria-hidden","true");if(["tasks","approvals"].includes(btn.dataset.page)){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","19");svg.setAttribute("height","19");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.innerHTML=btn.dataset.page==="tasks"?'<rect x="4" y="5" width="16" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1" fill="none"/><path d="m7 11 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5"/>':'<path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h5m-10 6 2 2 5-5"/>';i.append(svg)}else{i.textContent=icon;}const t=document.createElement("span");t.className="sidebar-nav-label";t.textContent=label;btn.append(i,t);btn.title=label;btn.setAttribute("aria-label",label)});
+const navIcons={
+ home:'<path d="m3 10 9-7 9 7v10H6a3 3 0 0 1-3-3z"/><path d="M10 20v-6h4v6"/>',
+ center:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+ create:'<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M12 11v7M8.5 14.5h7"/>',
+ charter:'<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M8 12h8M8 16h6"/>',
+ schedule:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8h7M11 12h7M6 16h7"/>',
+ tasks:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 11 1 1 2-2m2 1h3m-8 5 1 1 2-2m2 1h3"/>',
+ approvals:'<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5m-11 6 3 3 5-6"/>',
+ publish:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+ list:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h10"/>',
+ trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',
+ users:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+ logout:'<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>'
+};
+document.querySelectorAll("#sidebarNav .nav").forEach(btn=>{
+ const label=btn.textContent.trim().replace(/^[⌂▣＋▤▥◉⇧☷▢♙↪]\s*/u,"");
+ const icon=navIcons[btn.id==="sidebarLogout"?"logout":btn.dataset.page]||navIcons.list;
+ btn.textContent="";const i=document.createElement("span");i.className="sidebar-nav-icon";i.setAttribute("aria-hidden","true");
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ for(const [k,value] of Object.entries({viewBox:"0 0 24 24",width:"20",height:"20",fill:"none",stroke:"currentColor","stroke-width":"1.75","stroke-linecap":"round","stroke-linejoin":"round",focusable:"false"}))svg.setAttribute(k,value);
+ svg.innerHTML=icon;i.append(svg);
+ const t=document.createElement("span");t.className="sidebar-nav-label";t.textContent=label;btn.append(i,t);btn.title=label;btn.setAttribute("aria-label",label);
+});
 const syncSidebar=()=>{const collapsed=appLayout.classList.contains("sidebar-collapsed");sidebarToggle.setAttribute("aria-expanded",String(!collapsed));sidebarToggle.setAttribute("aria-label",collapsed?"باز کردن منوی کناری":"بستن منوی کناری");sidebarToggle.title=collapsed?"باز کردن منو":"بستن منو"};
 try{if(localStorage.getItem("project-app-sidebar")==="collapsed")appLayout.classList.add("sidebar-collapsed")}catch(e){}
 sidebarToggle.addEventListener("click",()=>{appLayout.classList.toggle("sidebar-collapsed");try{localStorage.setItem("project-app-sidebar",appLayout.classList.contains("sidebar-collapsed")?"collapsed":"expanded")}catch(e){}syncSidebar()});
