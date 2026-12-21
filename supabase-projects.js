@@ -157,7 +157,7 @@ function renderCharterInline(p){
  '<label class="wide">توضیحات وضعیت<textarea name="execution_status_note" maxlength="2000" rows="3" '+(canStatus?'':'readonly')+'>'+safe(p.execution_status_note||"")+'</textarea></label>'+
  view("وضعیت تحویل",deliveryLabel(p))+
  view("وضعیت تأیید",status[p.workflow_status])+
- (canStatus?'<div class="wide actions"><button type="submit" class="primary">ذخیره وضعیت</button></div><p class="wide" role="status" aria-live="polite"></p>':'')+'</form>';
+ (canStatus?'<div class="wide actions"><button type="submit" class="primary">ذخیره وضعیت اجرایی</button></div><p class="wide" role="status" aria-live="polite"></p>':'')+'</form>';
  const info=$("#inlineCharterInfo"),sf=$("#inlineExecutionStatus");for(const f of [info,sf])f.addEventListener("input",()=>{f.dataset.dirty="1"});
  if(canInfo){
   fillManagerSelect(info.elements.manager_user_id,p.manager_user_id,p.manager||p.approver);info.elements.manager_user_id.disabled=!!managerDirectoryError;
@@ -218,7 +218,7 @@ function projectDialog(title,body){let d=$("#ifaProjectDialog");if(!d){d=documen
  const b=e.target.closest("[data-ifa-action]");if(!b)return;const p=current(),a=b.dataset.ifaAction;
  if(a==="dismiss"){$("#ifaProjectDialog")?.close();return}
  if(!p||!hasPermission("center"))return;
- if(a==="save"){if(!allowToolbarSave(p))return;if($("#schedule").classList.contains("active")&&!$("#scheduleEditorPanel").hidden){$("#scheduleActivityForm").requestSubmit();return}if($("#inlineCharterInfo")?.dataset.dirty){$("#inlineCharterInfo").requestSubmit();return}if($("#inlineExecutionStatus")?.dataset.dirty){$("#inlineExecutionStatus").requestSubmit();return}$("#charterForm").requestSubmit();return}
+ if(a==="save"){if(!allowToolbarSave(p))return;if($("#schedule").classList.contains("active")&&!$("#scheduleEditorPanel").hidden){$("#scheduleActivityForm").requestSubmit();return}if(!$("#projectEditFields").hidden){$("#charterForm").requestSubmit();return}if($("#inlineCharterInfo")?.dataset.dirty){$("#inlineCharterInfo").requestSubmit();return}if($("#inlineExecutionStatus")?.dataset.dirty){$("#inlineExecutionStatus").requestSubmit();return}$("#charterForm").requestSubmit();return}
  if(a==="publishChanges"){await publishSavedProject(p,b);return}
  if(a==="close"){
   if(!canDeliverProject(p))return alert("ابتدا پروژه را تأیید و منتشر کنید.");
@@ -357,7 +357,7 @@ drawApprovals();
 $("#publishDetails").innerHTML=p?'<strong>'+safe(p.name)+'</strong><p>وضعیت: '+status[st]+'</p><p>وضعیت تحویل: '+safe(deliveryLabel(p))+'</p>'+(p.publication_dirty&&st==="published"?'<p>تغییرات ذخیره شده هنوز منتشر نشده‌اند.</p>':""):"پروژه‌ای انتخاب نشده است.";
 $("#projectPermissionNotice").style.display=canCreateProjects()?"none":"block";
 $("#publishProject").hidden=!showPublication(p);$("#publishProject").disabled=!canPressPublication(p);$("#publishProject").title=publicationHint(p);
-document.querySelectorAll("#charterForm button,#phaseForm button,#projectForm button").forEach(b=>{const key=b.closest("#projectForm")?"create":b.closest("#phaseForm")?"schedule":"charter";b.hidden=!(hasPermission(key)&&(key==="create"?canCreateProjects():canEditProject(p)));b.disabled=!hasPermission(key)||(key==="create"?!canCreateProjects():!editable(p))});
+document.querySelectorAll("#charterForm button,#phaseForm button,#projectForm button").forEach(b=>{if(b.id==="saveMainCharter"){b.hidden=!allowToolbarSave(p);b.disabled=b.hidden;return}const key=b.closest("#projectForm")?"create":b.closest("#phaseForm")?"schedule":"charter";b.hidden=!(hasPermission(key)&&(key==="create"?canCreateProjects():canEditProject(p)));b.disabled=!hasPermission(key)||(key==="create"?!canCreateProjects():!editable(p))});
 $("#usersList").textContent=profile?(profile.is_approved?"حساب شما تأیید شده است.":"حساب شما هنوز توسط مدیر تأیید نشده است."):"برای مشاهده پروژه‌ها وارد شوید.";
 renderGantt(orderedActivities(projectActivities(p)));renderTaskInbox(p);
 }
