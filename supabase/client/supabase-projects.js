@@ -79,7 +79,26 @@ function userFacingError(error,fallback="عملیات انجام نشد. دوب�
  if(/[\u0600-\u06ff]/.test(message)&&!/[a-z_]|دیتابیس|پایگاه[‌ ]داده|سرور|کوئری/i.test(message))return message;
  return fallback;
 }
-function fail(e){const auth=$("#authScreen");if(auth&&!auth.hidden){const status=$("#authMessage");if(status)status.textContent=userFacingError(e,"ورود انجام نشد. دوباره تلاش کنید.");return}alert(userFacingError(e))}
+function notifyResult(message,failed=false){
+ let stack=$("#operationNotices");
+ if(!stack){
+  stack=document.createElement("div");
+  stack.id="operationNotices";
+  document.body.append(stack);
+ }
+ const notice=document.createElement("div");
+ notice.className=failed?"operation-notice operation-notice-error":"operation-notice";
+ notice.setAttribute("role",failed?"alert":"status");
+ const icon=document.createElement("span");
+ icon.setAttribute("aria-hidden","true");
+ icon.textContent=failed?"!":"✓";
+ const text=document.createElement("span");
+ text.textContent=message;
+ notice.append(icon,text);
+ stack.append(notice);
+ window.setTimeout(()=>notice.remove(),failed?7000:4500);
+}
+function fail(e){const auth=$("#authScreen");if(auth&&!auth.hidden){const status=$("#authMessage");if(status)status.textContent=userFacingError(e,"ورود انجام نشد. دوباره تلاش کنید.");return}notifyResult(userFacingError(e),true)}
 async function run(promise){const {data,error}=await promise;if(error)throw error;return data}
 let managerDirectory=[],managerDirectoryError="";
 async function load(){managerDirectory=[];managerDirectoryError="";editableProjectIds=new Set();
@@ -166,10 +185,10 @@ function renderCharterInline(p){
    if(v.manager_user_id&&v.manager_user_id!==p.manager_user_id){const manager=managerDirectory.find(x=>x.id===v.manager_user_id);if(!manager)throw Error("مدیر معتبر انتخاب نشده است");update.manager_user_id=manager.id;update.manager=manager.full_name;update.approver=manager.full_name;}
    const rows=await run(sb.from("projects").update(update).eq("id",p.id).select("id,sponsor,description,manager_user_id,manager,approver,charter_updated_at"));if(rows?.length!==1)throw Error("اطلاعات ذخیره نشد؛ دسترسی را بررسی کنید.");
    Object.assign(p,rows[0]);const cf=$("#charterForm");for(const key of ["sponsor","description","approver"])if(cf?.elements[key])cf.elements[key].value=p[key]||"";if(cf?.elements.manager_user_id)fillManagerSelect(cf.elements.manager_user_id,p.manager_user_id,p.manager);if($("#charterProjectManager"))$("#charterProjectManager").textContent=p.manager||"ثبت نشده";
-   delete info.dataset.dirty;notice.textContent="✓ اطلاعات منشور ذخیره شد.";
-  }catch(err){notice.textContent=userFacingError(err,"تغییرات ذخیره نشد. دوباره تلاش کنید.")}finally{btn.disabled=false}});
+   delete info.dataset.dirty;notice.textContent="";notifyResult("اطلاعات منشور ذخیره شد.");
+  }catch(err){notice.textContent="";notifyResult(userFacingError(err,"تغییرات ذخیره نشد. دوباره تلاش کنید."),true)}finally{btn.disabled=false}});
  }else info.addEventListener("submit",e=>e.preventDefault());
- if(canStatus)sf.addEventListener("submit",async e=>{e.preventDefault();if(!canEditExecutionStatus(p)||!confirm("وضعیت پروژه ذخیره شود؟"))return;const btn=sf.querySelector("button"),notice=sf.querySelector("[role=status]");btn.disabled=true;notice.textContent="در حال ذخیره...";try{const v=Object.fromEntries(new FormData(sf));const rows=await run(sb.rpc("pm_set_execution_status",{p_project_id:p.id,p_execution_status:v.execution_status||null,p_execution_note:v.execution_status_note.trim()||null,p_delivery_status:p.delivery_status||null}));if(rows?.length!==1)throw Error("وضعیت ذخیره نشد؛ دسترسی را بررسی کنید.");Object.assign(p,rows[0]);delete sf.dataset.dirty;notice.textContent="✓ وضعیت پروژه ذخیره شد.";}catch(err){notice.textContent=userFacingError(err,"تغییرات ذخیره نشد. دوباره تلاش کنید.")}finally{btn.disabled=false}});
+ if(canStatus)sf.addEventListener("submit",async e=>{e.preventDefault();if(!canEditExecutionStatus(p)||!confirm("وضعیت پروژه ذخیره شود؟"))return;const btn=sf.querySelector("button"),notice=sf.querySelector("[role=status]");btn.disabled=true;notice.textContent="در حال ذخیره...";try{const v=Object.fromEntries(new FormData(sf));const rows=await run(sb.rpc("pm_set_execution_status",{p_project_id:p.id,p_execution_status:v.execution_status||null,p_execution_note:v.execution_status_note.trim()||null,p_delivery_status:p.delivery_status||null}));if(rows?.length!==1)throw Error("وضعیت ذخیره نشد؛ دسترسی را بررسی کنید.");Object.assign(p,rows[0]);delete sf.dataset.dirty;notice.textContent="";notifyResult("وضعیت پروژه ذخیره شد.");}catch(err){notice.textContent="";notifyResult(userFacingError(err,"تغییرات ذخیره نشد. دوباره تلاش کنید."),true)}finally{btn.disabled=false}});
  else sf.addEventListener("submit",e=>e.preventDefault());
 }
 function ensureProjectStatusPage(){
@@ -191,7 +210,7 @@ function renderExecutionStatusPage(p){
  const form='<form id="executionStatusForm" class="form"><label class="wide">وضعیت اجرایی<select name="execution_status" '+(editableStatus?'':'disabled')+'>'+options+'</select></label><label class="wide">توضیحات وضعیت<textarea name="execution_status_note" maxlength="2000" rows="3" '+(editableStatus?'':'readonly')+'>'+safe(p.execution_status_note||"")+'</textarea></label><div class="wide"><strong>وضعیت تحویل</strong><p>'+safe(deliveryLabel(p))+'</p></div>'+(editableStatus?'<button type="submit" class="primary">ذخیره</button>':'')+'<p class="wide" role="status"></p></form>';
  panel.innerHTML=form+'<details style="margin-top:16px"><summary>اطلاعات ثبت و انتشار</summary>'+details+'</details>';
  if(!editableStatus)return;
- panel.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();if(!canEditExecutionStatus(p)||!confirm("وضعیت پروژه ذخیره شود؟"))return;const f=e.currentTarget,button=f.querySelector("button"),notice=f.querySelector("[role=status]");button.disabled=true;notice.textContent="در حال ذخیره...";try{const v=Object.fromEntries(new FormData(f));const update={execution_status:v.execution_status||null,execution_status_note:v.execution_status_note.trim()||null,delivery_status:p.delivery_status||null};const saved=await run(sb.rpc("pm_set_execution_status",{p_project_id:p.id,p_execution_status:update.execution_status,p_execution_note:update.execution_status_note,p_delivery_status:update.delivery_status}));if(saved?.length!==1)throw Error("وضعیت ذخیره نشد؛ دسترسی را بررسی کنید.");Object.assign(p,saved[0]);render();notice.textContent="✓ وضعیت پروژه ذخیره شد.";notice.style.color="#28734f";}catch(err){notice.textContent=userFacingError(err,"وضعیت ذخیره نشد. دوباره تلاش کنید.")}finally{button.disabled=false}});
+ panel.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();if(!canEditExecutionStatus(p)||!confirm("وضعیت پروژه ذخیره شود؟"))return;const f=e.currentTarget,button=f.querySelector("button"),notice=f.querySelector("[role=status]");button.disabled=true;notice.textContent="در حال ذخیره...";try{const v=Object.fromEntries(new FormData(f));const update={execution_status:v.execution_status||null,execution_status_note:v.execution_status_note.trim()||null,delivery_status:p.delivery_status||null};const saved=await run(sb.rpc("pm_set_execution_status",{p_project_id:p.id,p_execution_status:update.execution_status,p_execution_note:update.execution_status_note,p_delivery_status:update.delivery_status}));if(saved?.length!==1)throw Error("وضعیت ذخیره نشد؛ دسترسی را بررسی کنید.");Object.assign(p,saved[0]);render();notice.textContent="";notifyResult("وضعیت پروژه ذخیره شد.");notice.style.color="#28734f";}catch(err){notice.textContent="";notifyResult(userFacingError(err,"وضعیت ذخیره نشد. دوباره تلاش کنید."),true)}finally{button.disabled=false}});
 }
 function allowToolbarSave(p){return !!(p&&canEditProject(p)&&hasPermission("charter")&&(editable(p)||canApprove()))}
 function initClock(){
@@ -208,8 +227,8 @@ function initClock(){
 }
 function projectDialog(title,body){let d=$("#ifaProjectDialog");if(!d){d=document.createElement("dialog");d.id="ifaProjectDialog";document.body.append(d)}d.innerHTML='<h3>'+safe(title)+'</h3>'+body+'<div class="actions"><button type="button" class="secondary" data-ifa-action="dismiss">انصراف / بازگشت</button></div>';if(!d.open)d.showModal();return d}
  async function publishSavedProject(p,b){
- if(b.disabled)return;if(needsApprovalRequest(p)){b.disabled=true;try{await sendForApproval(p);}finally{b.disabled=false;}return;}if(!canPublishProject(p)||!needsPublication(p))return alert(publicationHint(p));
- if(unsavedProjectForm())return alert("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.");
+ if(b.disabled)return;if(needsApprovalRequest(p)){b.disabled=true;try{await sendForApproval(p);}finally{b.disabled=false;}return;}if(!canPublishProject(p)||!needsPublication(p))return notifyResult(publicationHint(p),true);
+ if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);
  if(b.disabled||!confirm("آیا از انتشار پروژه و تغییرات ذخیره‌شده اطمینان دارید؟"))return;
  b.disabled=true;
  try{await action(async()=>{const rows=await run(sb.from("projects").update({workflow_status:"published",publication_dirty:false}).eq("id",p.id).eq("workflow_status",p.workflow_status).eq("publication_dirty",!!p.publication_dirty).select("id,workflow_status,publication_dirty,changes_published_at"));if(rows?.length!==1||rows[0].workflow_status!=="published"||rows[0].publication_dirty)throw Error("انتشار انجام نشد. صفحه را به‌روزرسانی کنید.");},"پروژه منتشر شد؛ هنوز تحویل داده نشده است.");}finally{b.disabled=false;}
@@ -221,14 +240,14 @@ function projectDialog(title,body){let d=$("#ifaProjectDialog");if(!d){d=documen
  if(a==="save"){if(!allowToolbarSave(p))return;if($("#schedule").classList.contains("active")&&!$("#scheduleEditorPanel").hidden){$("#scheduleActivityForm").requestSubmit();return}if(!$("#projectEditFields").hidden){$("#charterForm").requestSubmit();return}if($("#inlineCharterInfo")?.dataset.dirty){$("#inlineCharterInfo").requestSubmit();return}if($("#inlineExecutionStatus")?.dataset.dirty){$("#inlineExecutionStatus").requestSubmit();return}$("#charterForm").requestSubmit();return}
  if(a==="publishChanges"){await publishSavedProject(p,b);return}
  if(a==="close"){
-  if(!canDeliverProject(p))return alert("ابتدا پروژه را تأیید و منتشر کنید.");
-  if(unsavedProjectForm())return alert("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.");
+  if(!canDeliverProject(p))return notifyResult("ابتدا پروژه را تأیید و منتشر کنید.",true);
+  if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);
   projectDialog("بستن و تحویل دادن",'<p>آیا پروژه منتشرشده تحویل داده شود؟</p><div class="actions"><button type="button" class="primary" data-ifa-action="deliver">بله، تحویل داده شود</button><button type="button" class="secondary" data-ifa-action="notDeliver">خروج بدون تحویل</button></div>');return;
  }
  if(a==="notDeliver"){$("#ifaProjectDialog").close();selected=null;show("center");return}
  if(a==="deliver"){
   if(!canDeliverProject(p)||unsavedProjectForm()||b.disabled)return;
-  b.disabled=true;try{const rows=await run(sb.from("projects").update({delivery_status:"delivered"}).eq("id",p.id).eq("workflow_status","published").eq("publication_dirty",false).select("id,delivery_status"));if(rows?.length!==1||rows[0].delivery_status!=="delivered")throw Error("تحویل انجام نشد؛ وضعیت انتشار را بررسی کنید.");$("#ifaProjectDialog").close();selected=null;await load();show("center");alert("تحویل انجام شد");}catch(err){fail(err)}finally{b.disabled=false}
+  b.disabled=true;try{const rows=await run(sb.from("projects").update({delivery_status:"delivered"}).eq("id",p.id).eq("workflow_status","published").eq("publication_dirty",false).select("id,delivery_status"));if(rows?.length!==1||rows[0].delivery_status!=="delivered")throw Error("تحویل انجام نشد؛ وضعیت انتشار را بررسی کنید.");$("#ifaProjectDialog").close();selected=null;notifyResult("تحویل انجام شد.");await load();show("center");}catch(err){fail(err)}finally{b.disabled=false}
  }
  });
 
@@ -411,7 +430,7 @@ function renderGantt(items){
  $("#gantt")._sortedItems=items;
 }
 
-async function action(fn,successMessage){try{await fn();await load();if(successMessage)alert(successMessage)}catch(e){fail(e)}}
+async function action(fn,successMessage){try{await fn();if(successMessage)notifyResult(successMessage);await load()}catch(e){fail(e)}}
 
 async function adminRequest(body){
  const {data:{session}}=await sb.auth.getSession();
@@ -633,7 +652,7 @@ document.addEventListener("submit",e=>{const form=e.target.closest("[data-inbox-
  const saved=await run(sb.rpc("pm_set_my_progress",{item_kind:item.kind,item_id:item.id,new_progress:value}));if(saved!==true)throw Error("پیشرفت ذخیره نشد");
  }, "پیشرفت ذخیره شد");});
 const createForm=$("#projectForm");function syncCreateCharter(){for(const [dest,source] of [["charter_name","name"],["charter_start","startDate"],["charter_end","endDate"],["charter_owner","owner"]])if(createForm.elements[dest])createForm.elements[dest].value=createForm.elements[source]?.value||"";}createForm.addEventListener("input",syncCreateCharter);createForm.addEventListener("change",syncCreateCharter);let projectCreationInProgress=false;$("#projectForm").addEventListener("submit",async e=>{e.preventDefault();if(projectCreationInProgress||!confirm("پروژه به صورت پیش‌نویس ذخیره شود؟"))return;projectCreationInProgress=true;const submitButton=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(submitButton)submitButton.disabled=true;try{await action(async()=>{if(!canCreateProjects()||!hasPermission("create"))throw Error("دسترسی ایجاد پروژه ندارید");const form=$("#projectForm");const v=Object.fromEntries(new FormData(form));v.name=String(v.name||"").trim();const manager=managerDirectory.find(x=>x.id===v.manager_user_id);if(!v.name||!manager)throw Error("نام پروژه و انتخاب مدیر از فهرست کاربران الزامی هستند");v.manager=manager.full_name;for(const key of ["startDate","endDate"]){const field=form.querySelector(`input[name="${key}"]`);try{v[key]=gregorianDate(field.value)}catch(err){throw Error((key==="startDate"?"تاریخ شروع: ":"تاریخ پایان: ")+err.message)}}if(v.endDate<v.startDate)throw Error("تاریخ پایان نامعتبر است");const created=await run(sb.from("projects").insert({name:v.name,manager:v.manager,manager_user_id:manager.id,sponsor:v.owner,approver:v.manager,objective:v.description||"",department:null,description:v.description,start_date:v.startDate,end_date:v.endDate,workflow_status:"draft"}).select("id").single());e.target.reset();await load();selected=created.id;show(hasPermission("center")?"projectDetailPage":"home")},"پروژه به صورت پیش‌نویس ذخیره شد.");}finally{projectCreationInProgress=false;if(submitButton)submitButton.disabled=false;}});
-async function saveCharter(e){if(e)e.preventDefault();if(!confirm("آیا از ذخیره تغییرات منشور اطمینان دارید؟"))return;const notice=$("#charterStatus");notice.textContent="در حال ذخیره منشور...";try{const p=current();if(!p)throw Error("پروژه انتخاب نشده است");if(!canEditProject(p)||!hasPermission("charter")||(!editable(p)&&!canApprove()))throw Error("برای ویرایش این پروژه دسترسی ندارید");const v=Object.fromEntries(new FormData($("#charterForm")));if(v.manager_user_id){const manager=managerDirectory.find(x=>x.id===v.manager_user_id);if(manager){v.manager=manager.full_name;v.approver=manager.full_name;}else if(v.manager_user_id!==p.manager_user_id)throw Error("مدیر معتبر انتخاب نشده است");else delete v.manager_user_id;}else delete v.manager_user_id;if(!String(v.name||"").trim())throw Error("نام پروژه الزامی است");v.start_date=gregorianDate(v.start_date);v.end_date=gregorianDate(v.end_date);if(v.end_date<v.start_date)throw Error("تاریخ پایان نامعتبر است");v.estimated_budget=v.estimated_budget===""?null:Number(v.estimated_budget);if(v.estimated_budget!==null&&(!Number.isFinite(v.estimated_budget)||v.estimated_budget<0))throw Error("بودجه نامعتبر است");v.charter_updated_at=new Date().toISOString();const saved=await run(sb.from("projects").update(v).eq("id",p.id).select("id"));if(!saved?.length)throw Error("تغییرات ذخیره نشد.");notice.textContent="✓ منشور ذخیره شد.";await load()}catch(err){notice.textContent=userFacingError(err,"منشور ذخیره نشد. دوباره تلاش کنید.");fail(err)}}
+async function saveCharter(e){if(e)e.preventDefault();if(!confirm("آیا از ذخیره تغییرات منشور اطمینان دارید؟"))return;const notice=$("#charterStatus");notice.textContent="در حال ذخیره منشور...";try{const p=current();if(!p)throw Error("پروژه انتخاب نشده است");if(!canEditProject(p)||!hasPermission("charter")||(!editable(p)&&!canApprove()))throw Error("برای ویرایش این پروژه دسترسی ندارید");const v=Object.fromEntries(new FormData($("#charterForm")));if(v.manager_user_id){const manager=managerDirectory.find(x=>x.id===v.manager_user_id);if(manager){v.manager=manager.full_name;v.approver=manager.full_name;}else if(v.manager_user_id!==p.manager_user_id)throw Error("مدیر معتبر انتخاب نشده است");else delete v.manager_user_id;}else delete v.manager_user_id;if(!String(v.name||"").trim())throw Error("نام پروژه الزامی است");v.start_date=gregorianDate(v.start_date);v.end_date=gregorianDate(v.end_date);if(v.end_date<v.start_date)throw Error("تاریخ پایان نامعتبر است");v.estimated_budget=v.estimated_budget===""?null:Number(v.estimated_budget);if(v.estimated_budget!==null&&(!Number.isFinite(v.estimated_budget)||v.estimated_budget<0))throw Error("بودجه نامعتبر است");v.charter_updated_at=new Date().toISOString();const saved=await run(sb.from("projects").update(v).eq("id",p.id).select("id"));if(!saved?.length)throw Error("تغییرات ذخیره نشد.");notice.textContent="✓ منشور ذخیره شد.";notifyResult("منشور ذخیره شد.");await load()}catch(err){notice.textContent=userFacingError(err,"منشور ذخیره نشد. دوباره تلاش کنید.");fail(err)}}
 $("#editProjectButton").addEventListener("click",()=>{if(!allowToolbarSave(current()))return;if(!$("#charter").classList.contains("active"))show("charter");const box=$("#projectEditFields");box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"start"});box.querySelector("input").focus({preventScroll:true});});$("#charterForm").addEventListener("submit",saveCharter);
 $("#charterPrint").addEventListener("click",()=>window.print());
 
@@ -714,7 +733,7 @@ scheduleForm.addEventListener("submit",async e=>{e.preventDefault();if(scheduleS
  if(saved?.length!==1)throw Error("فعالیت ذخیره نشد؛ دسترسی را بررسی کنید.");
  scheduleForm.reset();$("#scheduleEditorPanel").hidden=true;$("#scheduleEditStatus").textContent="فعالیت ذخیره شد";
 },"فعالیت ذخیره شد");}finally{scheduleSaving=false;}});
-async function sendForApproval(p){if(!hasPermission("charter")||!editable(p))return;if(unsavedProjectForm())return alert("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.");if(!p.manager_user_id){alert("ابتدا مدیر پروژه را در ویرایش منشور از فهرست کاربران انتخاب و ذخیره کنید.");return;}if(!confirm("برای انتشار، ابتدا تأیید مدیر پروژه لازم است. پروژه برای تأیید ارسال شود؟"))return;await action(async()=>{const rows=await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).eq("workflow_status",p.workflow_status).select("id"));if(rows?.length!==1)throw Error("ارسال انجام نشد");},"پروژه برای تأیید مدیر ارسال شد.");}
+async function sendForApproval(p){if(!hasPermission("charter")||!editable(p))return;if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);if(!p.manager_user_id){alert("ابتدا مدیر پروژه را در ویرایش منشور از فهرست کاربران انتخاب و ذخیره کنید.");return;}if(!confirm("برای انتشار، ابتدا تأیید مدیر پروژه لازم است. پروژه برای تأیید ارسال شود؟"))return;await action(async()=>{const rows=await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).eq("workflow_status",p.workflow_status).select("id"));if(rows?.length!==1)throw Error("ارسال انجام نشد");},"پروژه برای تأیید مدیر ارسال شد.");}
 ["publishScheduleButton","publishApprovalsButton"].forEach(id=>document.getElementById(id)?.addEventListener("click",()=>{if(!canPublish())return alert("مجوز انتشار ندارید");alert("انتشار این بخش فعلاً در دسترس نیست.")}));$("#publishProject").addEventListener("click",e=>publishSavedProject(current(),e.currentTarget));
 setInterval(refreshTaskNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTaskNotifications()});window.addEventListener("focus",refreshTaskNotifications);setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);
 let authInitialized=false;
