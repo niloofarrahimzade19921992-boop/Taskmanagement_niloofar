@@ -492,6 +492,12 @@ html[data-theme="dark"] #projectForm .required-mark{color:#ff6969!important;-web
 #centerProjectsTable{width:100%;table-layout:fixed}
 #centerProjectsTable :is(th,td){padding-inline:clamp(5px,1cqi,12px);white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
 #centerProjectsTable th:nth-child(1){width:34%}
+@container (min-width:721px){
+  #centerProjectsTable :is(th,td):first-child{padding-inline-end:6px}
+  #centerProjectsTable :is(th,td):nth-child(2){padding-inline-start:6px}
+  #centerProjectsTable .center-project-name{width:fit-content;max-width:100%;margin-inline-start:auto}
+  #centerProjectsTable th:first-child{text-align:end}
+}
 #centerProjectsTable th:nth-child(2){width:12%}
 #centerProjectsTable th:nth-child(3){width:16%}
 #centerProjectsTable th:nth-child(4),#centerProjectsTable th:nth-child(5){width:12%}
