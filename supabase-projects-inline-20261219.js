@@ -145,7 +145,7 @@ function renderCharterInline(p){
  const panel=$("#charterFullInfo");if(!panel)return;if(!p){panel.replaceChildren();return;}
  const canInfo=!!(editable(p)&&hasPermission("charter")),canStatus=canEditExecutionStatus(p);
  const options='<option value="">تعیین نشده</option>'+Object.entries(executionLabels).map(([v,label])=>'<option value="'+v+'" '+(v===p.execution_status?'selected':'')+'>'+safe(label)+'</option>').join("");
- const view=(label,value)=>'<div class="wide"><strong>'+label+'</strong><p style="white-space:pre-wrap;margin:6px 0">'+safe(value||"—")+'</p></div>';
+ const view=(label,value)=>'<div class="wide charter-read-field"><strong>'+safe(label)+'</strong><p class="charter-read-value">'+safe(value||"—")+'</p></div>';
  panel.innerHTML='<h3>اطلاعات منشور پروژه</h3><form id="inlineCharterInfo" class="form">'+
  '<label class="wide">متولی<input name="sponsor" value="'+safe(p.sponsor||"")+'" '+(canInfo?'':'readonly')+'></label>'+
  (canInfo?'<label class="wide">مدیر پروژه / تأییدکننده<select name="manager_user_id"></select></label>':view("تأییدکننده",p.approver||p.manager))+
@@ -155,7 +155,7 @@ function renderCharterInline(p){
  '<form class="form" id="inlineExecutionStatus">'+
  '<label class="wide">وضعیت اجرایی<select name="execution_status" '+(canStatus?'':'disabled')+'>'+options+'</select></label>'+
  '<label class="wide">توضیحات وضعیت<textarea name="execution_status_note" maxlength="2000" rows="3" '+(canStatus?'':'readonly')+'>'+safe(p.execution_status_note||"")+'</textarea></label>'+
- '<div class="wide"><strong>وضعیت تحویل</strong><p>'+safe(deliveryLabel(p))+'</p></div>'+
+ view("وضعیت تحویل",deliveryLabel(p))+
  view("وضعیت تأیید",status[p.workflow_status])+
  (canStatus?'<div class="wide actions"><button type="submit" class="primary">ذخیره وضعیت</button></div><p class="wide" role="status" aria-live="polite"></p>':'')+'</form>';
  const info=$("#inlineCharterInfo"),sf=$("#inlineExecutionStatus");for(const f of [info,sf])f.addEventListener("input",()=>{f.dataset.dirty="1"});

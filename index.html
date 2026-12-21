@@ -498,8 +498,11 @@ html[data-theme="dark"] #projectForm .required-mark{color:#ff6969!important;-web
 #centerProjectsTableScroll:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 </style><style id="charter-field-readability">
 /* Charter fields: clear visual separation between field title and entered value. */
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label{
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field){
   position:relative;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
   gap:9px;
   padding:11px 12px 12px;
   border:1px solid #d9e3da;
@@ -511,11 +514,11 @@ html[data-theme="dark"] #projectForm .required-mark{color:#ff6969!important;-web
   font-weight:800;
   line-height:1.75;
 }
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label:focus-within{
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field):focus-within{
   border-color:#4f8d70;
   box-shadow:0 0 0 3px color-mix(in srgb,#4f8d70 18%,transparent);
 }
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea,select){
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea,select,.charter-read-value){
   display:block;
   width:100%;
   margin:0;
@@ -528,40 +531,46 @@ html[data-theme="dark"] #projectForm .required-mark{color:#ff6969!important;-web
   line-height:1.9;
   box-shadow:inset 0 1px 2px #1c332317;
 }
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea,select)::placeholder{
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea,select)::placeholder{
   color:#858f87;
   font-weight:400;
 }
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea,select):focus{
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea,select):focus{
   border-color:#34775a;
   outline:2px solid color-mix(in srgb,#34775a 22%,transparent);
   outline-offset:1px;
 }
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea)[readonly],
-#charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>select:disabled{
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea)[readonly],
+#charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>select:disabled{
   background:#e9eee9;
   color:#59675e;
   opacity:1;
 }
-html[data-theme="dark"] #charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label{
+html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field){
   background:#304137!important;
   color:#eef6ef!important;
   border-color:#53675a!important;
   border-inline-start-color:#78ab8b!important;
 }
-html[data-theme="dark"] #charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea,select){
+html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea,select,.charter-read-value){
   background:#17251e!important;
   color:#f2f7f2!important;
   border-color:#6b7f70!important;
   box-shadow:inset 0 1px 3px #0005;
 }
-html[data-theme="dark"] #charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>:is(input,textarea)[readonly],
-html[data-theme="dark"] #charter :is(.charter-fields,#projectEditFields .form,#inlineCharterInfo,#inlineExecutionStatus)>label>select:disabled{
+html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>:is(input,textarea)[readonly],
+html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),textarea,select)),.charter-read-field)>select:disabled{
   background:#26342c!important;
   color:#c6d3c9!important;
 }
 @media(max-width:680px){
   #charter :is(.charter-fields,#projectEditFields .form){grid-template-columns:1fr}
+}
+#charter .charter-read-value{
+  padding:10px 12px;
+  min-height:42px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
 }
 </style></head><body><header class="app-header"><div class="header-brand"><div class="header-brand-mark nipro-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" focusable="false"><g stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 39V13Q7 7 13 7H15" stroke="var(--nipro-green)"/><path d="M15 7Q18 7 21 10L32 20Q38 25 38 18V12Q38 6 42 6" stroke="var(--nipro-gold)"/><path d="M13 34V22Q13 17 18 21L34 36Q39 41 42 35" stroke="var(--nipro-green)"/><path d="M7 39Q13 39 16 32T25 26M42 6V35" stroke="var(--nipro-gold)"/></g><g stroke="var(--nipro-gold)" stroke-width="2.6" fill="var(--nipro-node)"><circle cx="7" cy="39" r="3.6"/><circle cx="25" cy="26" r="3.6"/><circle cx="42" cy="6" r="3.6"/></g></svg></div><div class="header-brand-copy"><h1>نیپرو</h1><small>سامانه مدیریت پروژه</small></div></div><div class="header-account"><div class="header-user"><span class="header-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c0-3.8 2.8-6 6.5-6s6.5 2.2 6.5 6"/></svg></span><span id="userLabel"></span></div><button type="button" id="headerLogout" class="header-logout" style="display:none">خروج از حساب</button><button type="button" id="headerLogin" class="header-login" style="display:none">ورود</button></div></header><div id="appStatus" role="status" style="font-size:12px;text-align:center;color:#a63c2d"></div><div class="layout" id="appLayout"><aside id="appSidebar"><div class="sidebar-top"><div class="sidebar-title"><span class="sidebar-title-icon">◫</span><button type="button" class="secondary sidebar-title-text" data-page="home">صفحه اصلی</button></div><button type="button" id="sidebarToggle" class="sidebar-toggle sidebar-edge-toggle" aria-label="بستن منوی کناری" aria-expanded="true" aria-controls="sidebarNav" title="جمع‌کردن منو"><svg class="sidebar-chevron-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.75 5.75 8.5 12l6.25 6.25" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div id="sidebarNav" class="sidebar-nav">
 <button class="nav" data-page="center">▣ مرکز پروژه</button><button class="nav" data-page="create">＋ ایجاد پروژه</button><button class="nav" data-page="tasks">کارتابل وظایف</button><button class="nav" data-page="approvals">◉ کارتابل تأییدات</button><button class="nav" data-page="publish">⇧ انتشار پروژه</button><button class="nav" type="button" id="sidebarLogout">↪ خروج</button></div></aside><main>
@@ -618,4 +627,4 @@ html[data-theme="dark"] #charter :is(.charter-fields,#projectEditFields .form,#i
   setTimeout(function(){showBootProblem("آماده‌سازی سامانه بیش از حد طول کشید.")},20000);
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script><script src="supabase-projects-inline-20261219.js?v=20261221-charter-field-readability"></script><script>document.addEventListener("click",function(e){const toggle=e.target.closest(".charter-accordion-toggle");if(!toggle)return;const panel=document.getElementById(toggle.getAttribute("aria-controls"));if(!panel)return;const expanded=toggle.getAttribute("aria-expanded")==="true";toggle.setAttribute("aria-expanded",String(!expanded));panel.hidden=expanded;});document.addEventListener("click",function(e){const link=e.target.closest(".charter-toc a[href^=\"#charter\"]");if(!link)return;const section=document.querySelector(link.getAttribute("href"));const toggle=section?.querySelector(".charter-accordion-toggle");if(toggle&&toggle.getAttribute("aria-expanded")==="false")toggle.click();});</script><script>document.getElementById("sidebarLogout").addEventListener("click",()=>document.getElementById("headerLogout").click());</script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script><script src="supabase-projects-inline-20261219.js?v=20261221-charter-shared-fields"></script><script>document.addEventListener("click",function(e){const toggle=e.target.closest(".charter-accordion-toggle");if(!toggle)return;const panel=document.getElementById(toggle.getAttribute("aria-controls"));if(!panel)return;const expanded=toggle.getAttribute("aria-expanded")==="true";toggle.setAttribute("aria-expanded",String(!expanded));panel.hidden=expanded;});document.addEventListener("click",function(e){const link=e.target.closest(".charter-toc a[href^=\"#charter\"]");if(!link)return;const section=document.querySelector(link.getAttribute("href"));const toggle=section?.querySelector(".charter-accordion-toggle");if(toggle&&toggle.getAttribute("aria-expanded")==="false")toggle.click();});</script><script>document.getElementById("sidebarLogout").addEventListener("click",()=>document.getElementById("headerLogout").click());</script></body></html>
