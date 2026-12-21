@@ -491,14 +491,13 @@ html[data-theme="dark"] #projectForm .required-mark{color:#ff6969!important;-web
 #centerProjectsTableScroll{width:100%;min-width:0;container-type:inline-size}
 #centerProjectsTable{width:100%;table-layout:fixed}
 #centerProjectsTable :is(th,td){padding-inline:clamp(5px,1cqi,12px);white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
-#centerProjectsTable th:nth-child(1){width:24%}
+#centerProjectsTable th:nth-child(1){width:34%}
 #centerProjectsTable th:nth-child(2){width:12%}
 #centerProjectsTable th:nth-child(3){width:16%}
 #centerProjectsTable th:nth-child(4),#centerProjectsTable th:nth-child(5){width:12%}
 #centerProjectsTable th:nth-child(6){width:14%}
-#centerProjectsTable th:nth-child(7){width:10%}
+#centerProjectsTable .center-project-name{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #centerProjectsTable td:nth-child(6) small{display:block}
-#centerProjectsTable td:last-child button{max-width:100%;padding-inline:clamp(4px,.9cqi,12px)}
 @container (max-width:720px){
   #centerProjectsTable,#centerProjectsTable tbody{display:block}
   #centerProjectsTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -597,7 +596,7 @@ html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),
 <div class="dashboard-mid"><div class="panel"><h3>وضعیت کلی پروژه‌ها</h3><div class="status-overview"><div id="statusRing" class="status-ring"><strong id="statusTotal">۰</strong><small>پروژه</small></div><div id="statusLegend" class="status-legend"></div></div></div></div>
 <div class="panel"><div class="panel-heading"><h3>آخرین پروژه‌ها</h3><button class="secondary" data-jump="center">مشاهده فهرست کامل</button></div><div class="table-wrap"><table><thead><tr><th>نام پروژه</th><th>وضعیت</th><th>مدیر پروژه</th><th>تاریخ شروع</th><th>عملیات</th></tr></thead><tbody id="recentProjects"></tbody></table></div></div>
 </section>
-<section class="page" id="center"><h2>مرکز پروژه‌ها</h2><div class="panel"><div class="owner-filter"><label for="ownerSearch">جست‌وجو بر اساس متولی</label><input id="ownerSearch" type="search" autocomplete="off" placeholder="نام متولی را بنویسید" aria-controls="ownerSuggestions" aria-expanded="false"><div id="ownerSuggestions" class="owner-suggestions" role="listbox" hidden></div></div><label hidden>انتخاب پروژه<select id="selectedProject"></select></label></div><div class="panel" id="centerProjectsTableScroll"><table id="centerProjectsTable" role="table" aria-label="جدول مرکز پروژه‌ها"><thead role="rowgroup"><tr role="row"><th>نام پروژه</th><th>متولی</th><th>مدیر</th><th>شروع</th><th>پایان</th><th>وضعیت</th><th>مشاهده</th></tr></thead><tbody id="centerProjectRows" role="rowgroup"></tbody></table></div></section><section class="page" id="projectStatusPage">
+<section class="page" id="center"><h2>مرکز پروژه‌ها</h2><div class="panel"><div class="owner-filter"><label for="ownerSearch">جست‌وجو بر اساس متولی</label><input id="ownerSearch" type="search" autocomplete="off" placeholder="نام متولی را بنویسید" aria-controls="ownerSuggestions" aria-expanded="false"><div id="ownerSuggestions" class="owner-suggestions" role="listbox" hidden></div></div><label hidden>انتخاب پروژه<select id="selectedProject"></select></label></div><div class="panel" id="centerProjectsTableScroll"><table id="centerProjectsTable" role="table" aria-label="جدول مرکز پروژه‌ها"><thead role="rowgroup"><tr role="row"><th>نام پروژه</th><th>متولی</th><th>مدیر</th><th>شروع</th><th>پایان</th><th>وضعیت</th></tr></thead><tbody id="centerProjectRows" role="rowgroup"></tbody></table></div></section><section class="page" id="projectStatusPage">
   <div class="charter-heading">
     <h2>وضعیت پروژه <span id="projectStatusName"></span></h2>
     <button type="button" class="secondary" data-page="projectDetailPage">بازگشت به پروژه</button>
@@ -651,4 +650,4 @@ html[data-theme="dark"] #charter :is(label:has(> :is(input:not([type="hidden"]),
   setTimeout(function(){showBootProblem("آماده‌سازی سامانه بیش از حد طول کشید.")},20000);
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script><script src="supabase-projects-inline-20261219.js?v=20261221-project-status-route-fix"></script><script>document.addEventListener("click",function(e){const toggle=e.target.closest(".charter-accordion-toggle");if(!toggle)return;const panel=document.getElementById(toggle.getAttribute("aria-controls"));if(!panel)return;const expanded=toggle.getAttribute("aria-expanded")==="true";toggle.setAttribute("aria-expanded",String(!expanded));panel.hidden=expanded;});document.addEventListener("click",function(e){const link=e.target.closest(".charter-toc a[href^=\"#charter\"]");if(!link)return;const section=document.querySelector(link.getAttribute("href"));const toggle=section?.querySelector(".charter-accordion-toggle");if(toggle&&toggle.getAttribute("aria-expanded")==="false")toggle.click();});</script><script>document.getElementById("sidebarLogout").addEventListener("click",()=>document.getElementById("headerLogout").click());</script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script><script src="supabase-projects-inline-20261219.js?v=20261221-center-project-names"></script><script>document.addEventListener("click",function(e){const toggle=e.target.closest(".charter-accordion-toggle");if(!toggle)return;const panel=document.getElementById(toggle.getAttribute("aria-controls"));if(!panel)return;const expanded=toggle.getAttribute("aria-expanded")==="true";toggle.setAttribute("aria-expanded",String(!expanded));panel.hidden=expanded;});document.addEventListener("click",function(e){const link=e.target.closest(".charter-toc a[href^=\"#charter\"]");if(!link)return;const section=document.querySelector(link.getAttribute("href"));const toggle=section?.querySelector(".charter-accordion-toggle");if(toggle&&toggle.getAttribute("aria-expanded")==="false")toggle.click();});</script><script>document.getElementById("sidebarLogout").addEventListener("click",()=>document.getElementById("headerLogout").click());</script></body></html>
