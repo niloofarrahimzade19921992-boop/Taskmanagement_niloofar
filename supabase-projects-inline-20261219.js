@@ -228,8 +228,18 @@ function initClock(){
  tick();setInterval(tick,1000);
 }
 function projectDialog(title,body){let d=$("#ifaProjectDialog");if(!d){d=document.createElement("dialog");d.id="ifaProjectDialog";document.body.append(d)}d.innerHTML='<h3>'+safe(title)+'</h3>'+body+'<div class="actions"><button type="button" class="secondary" data-ifa-action="dismiss">انصراف / بازگشت</button></div>';if(!d.open)d.showModal();return d}
+async function sendForApproval(p){
+ if(!needsApprovalRequest(p))return notifyResult(publicationHint(p),true);
+ if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);
+ if(!p.manager_user_id)return notifyResult("ابتدا مدیر پروژه را در ویرایش منشور از فهرست کاربران انتخاب و ذخیره کنید.",true);
+ if(!confirm("برای انتشار، ابتدا تأیید مدیر پروژه لازم است. پروژه برای تأیید ارسال شود؟"))return;
+ await action(async()=>{
+  const rows=await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).eq("workflow_status",p.workflow_status).select("id,workflow_status"));
+  if(rows?.length!==1||rows[0].workflow_status!=="pending")throw Error("ارسال انجام نشد. صفحه را به‌روزرسانی کنید.");
+ },"پروژه برای تأیید مدیر ارسال شد.");
+}
  async function publishSavedProject(p,b){
- if(b.disabled)return;if(needsApprovalRequest(p)){b.disabled=true;try{await sendForApproval(p);}finally{b.disabled=false;}return;}if(!canPublishProject(p)||!needsPublication(p))return notifyResult(publicationHint(p),true);
+ if(b.disabled)return;if(needsApprovalRequest(p)){b.disabled=true;try{await sendForApproval(p);}catch(err){fail(err)}finally{b.disabled=false;}return;}if(!canPublishProject(p)||!needsPublication(p))return notifyResult(publicationHint(p),true);
  if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);
  if(b.disabled||!confirm("آیا از انتشار پروژه و تغییرات ذخیره‌شده اطمینان دارید؟"))return;
  b.disabled=true;
@@ -807,7 +817,6 @@ scheduleForm.addEventListener("submit",async e=>{e.preventDefault();if(scheduleS
  if(saved?.length!==1)throw Error("فعالیت ذخیره نشد؛ دسترسی را بررسی کنید.");
  scheduleForm.reset();$("#scheduleEditorPanel").hidden=true;$("#scheduleEditStatus").textContent="فعالیت ذخیره شد";
 },"فعالیت ذخیره شد");}finally{scheduleSaving=false;}});
-async function sendForApproval(p){if(!hasPermission("charter")||!editable(p))return;if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);if(!p.manager_user_id){alert("ابتدا مدیر پروژه را در ویرایش منشور از فهرست کاربران انتخاب و ذخیره کنید.");return;}if(!confirm("برای انتشار، ابتدا تأیید مدیر پروژه لازم است. پروژه برای تأیید ارسال شود؟"))return;await action(async()=>{const rows=await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).eq("workflow_status",p.workflow_status).select("id"));if(rows?.length!==1)throw Error("ارسال انجام نشد");},"پروژه برای تأیید مدیر ارسال شد.");}
 ["publishScheduleButton","publishApprovalsButton"].forEach(id=>document.getElementById(id)?.addEventListener("click",()=>{if(!canPublish())return alert("مجوز انتشار ندارید");alert("انتشار این بخش فعلاً در دسترس نیست.")}));$("#publishProject").addEventListener("click",e=>publishSavedProject(current(),e.currentTarget));
 setInterval(refreshTaskNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTaskNotifications()});window.addEventListener("focus",refreshTaskNotifications);setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);setInterval(refreshMembershipNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshMembershipNotifications()});window.addEventListener("focus",refreshMembershipNotifications);
 let authInitialized=false;
