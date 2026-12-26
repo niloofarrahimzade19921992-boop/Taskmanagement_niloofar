@@ -1,6 +1,7 @@
 (()=>{
 "use strict";
-const sb=window.supabase.createClient("https://xgrtcsudpqcznhlkberz.supabase.co","sb_publishable_kyEmcxiKYeNFgnPTBqnjqw_BxrCP7hu");
+const NIPRO_SUPABASE_URL="https://xgrtcsudpqcznhlkberz.supabase.co",NIPRO_SUPABASE_KEY="sb_publishable_kyEmcxiKYeNFgnPTBqnjqw_BxrCP7hu";
+const sb=window.supabase.createClient(NIPRO_SUPABASE_URL,NIPRO_SUPABASE_KEY);
 let inbox=[],assignees=[],assignmentError="",directoryError="",inboxRequest=0,scheduleFormProject=null;let projects=[],archivedProjects=[],phases=[],profile=null,user=null,selected=null,permissionOverrides={};let recoveryMode=false;let dashboardStatusFilter="all";let visitOwner="",visitAt=null;
 const $=s=>document.querySelector(s),safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const faDigits=s=>String(s??"").replace(/[۰-۹]/g,x=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(x))).replace(/[٠-٩]/g,x=>String("٠١٢٣٤٥٦٧٨٩".indexOf(x)));
@@ -617,16 +618,53 @@ document.addEventListener("click",async e=>{
  }catch(err){fail(err)}
 });
 $("#selectedProject").addEventListener("change",e=>{selected=e.target.value?Number(e.target.value):null;show("center")});const ownerInput=$("#ownerSearch"),ownerSuggestions=$("#ownerSuggestions");function updateOwnerSuggestions(){const query=ownerInput.value.trim().toLocaleLowerCase("fa");const owners=[...new Set(projects.map(p=>String(p.sponsor||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fa")).filter(name=>name.toLocaleLowerCase("fa").includes(query));ownerSuggestions.innerHTML='<button type="button" data-owner-option="">همه متولی‌ها (حذف فیلتر)</button>'+owners.map(name=>'<button type="button" data-owner-option="'+safe(name)+'">'+safe(name)+'</button>').join("");ownerSuggestions.hidden=false;ownerInput.setAttribute("aria-expanded","true");}ownerInput.addEventListener("focus",updateOwnerSuggestions);ownerInput.addEventListener("click",updateOwnerSuggestions);ownerInput.addEventListener("input",()=>{updateOwnerSuggestions();render();});ownerSuggestions.addEventListener("click",e=>{const button=e.target.closest("[data-owner-option]");if(!button)return;ownerInput.value=button.dataset.ownerOption;ownerSuggestions.hidden=true;ownerInput.setAttribute("aria-expanded","false");render();});document.addEventListener("click",e=>{if(!e.target.closest(".owner-filter")){ownerSuggestions.hidden=true;ownerInput.setAttribute("aria-expanded","false");}});ownerInput.addEventListener("keydown",e=>{if(e.key==="Escape"){ownerSuggestions.hidden=true;ownerInput.setAttribute("aria-expanded","false");}});
-function setAuthView(view){for(const [name,id] of Object.entries({login:"authLoginView",forgot:"authForgotView",reset:"authResetView"}))$("#"+id).hidden=name!==view;$("#authScreen").hidden=false;document.querySelector("header").style.visibility="hidden";document.querySelector(".layout").style.visibility="hidden";window.scrollTo(0,0)}
+function setAuthView(view){for(const [name,id] of Object.entries({login:"authLoginView",forgot:"authForgotView",reset:"authResetView",register:"authRegisterView"})){const panel=$("#"+id);if(panel)panel.hidden=name!==view;}$("#authScreen").hidden=false;document.querySelector("header").style.visibility="hidden";document.querySelector(".layout").style.visibility="hidden";window.scrollTo(0,0)}
 function showRecovery(){recoveryMode=true;setAuthView("reset");$("#recoveryStatus").textContent=""}
 const recoveryLink=location.hash.includes("type=recovery")||new URLSearchParams(location.search).get("type")==="recovery"||location.hash.includes("access_token=")&&location.hash.includes("recovery");
 if(recoveryLink)showRecovery();
 $("#forgotToggle").addEventListener("click",()=>setAuthView("forgot"));
+const registrationDomain="@users.nipro.invalid";
+const usernamePattern=/^[a-z0-9][a-z0-9._-]{2,31}$/;
+const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const authEmail=identifier=>{const value=identifier.trim();return value.includes("@")?value:value.toLowerCase()+registrationDomain};
+$("#registerToggle")?.addEventListener("click",()=>{$("#registerStatus").textContent="";setAuthView("register");$("#registrationForm").elements.full_name.focus()});
+$("#registrationForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const form=e.target,status=$("#registerStatus"),button=form.querySelector('button[type="submit"]');
+ if(button.disabled)return;
+ const fullName=form.elements.full_name.value.trim(),identifier=form.elements.identifier.value.trim(),password=form.elements.password.value,repeat=form.elements.confirmPassword.value;
+ const emailMode=identifier.includes("@");
+ if(!fullName||fullName.length>80){status.textContent="نام و نام خانوادگی معتبر وارد کنید.";return}
+ if(emailMode?(!emailPattern.test(identifier)||identifier.toLowerCase().endsWith(registrationDomain)):!usernamePattern.test(identifier.toLowerCase())){status.textContent="ایمیل معتبر یا نام کاربری ۳ تا ۳۲ کاراکتری با حروف انگلیسی، عدد، نقطه، خط تیره یا زیرخط وارد کنید.";return}
+ if(password.length<8||new TextEncoder().encode(password).length>72){status.textContent="رمز عبور باید حداقل ۸ کاراکتر و حداکثر ۷۲ بایت باشد.";return}
+ if(password!==repeat){status.textContent="رمز عبور و تکرار آن یکسان نیستند.";return}
+ button.disabled=true;status.textContent="در حال ثبت درخواست عضویت...";
+ try {
+  if(emailMode){
+   const registrationClient=window.supabase.createClient(NIPRO_SUPABASE_URL,NIPRO_SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"nipro-registration"}});
+   const {data,error}=await registrationClient.auth.signUp({email:identifier,password,options:{data:{full_name:fullName},emailRedirectTo:location.origin+location.pathname}});
+   if(error)throw error;
+   if(data?.session)await registrationClient.auth.signOut({scope:"local"}).catch(()=>{});
+  }else{
+   const registrationAnonKey="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhncnRjc3VkcHFjem5obGtiZXJ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MTQ0MzgsImV4cCI6MjExMDI5MDQzOH0.bkXAMDzzS4dv75YzOjMmmbFpBqZi2QQXfiKBHMR7qNA";
+   const response=await fetch(NIPRO_SUPABASE_URL+"/functions/v1/register-username",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+registrationAnonKey,"apikey":registrationAnonKey},body:JSON.stringify({username:identifier.toLowerCase(),full_name:fullName,password})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok!==true)throw Object.assign(new Error("Registration failed"),{status:response.status,code:result.error});
+  }
+  form.reset();
+  status.textContent=emailMode?"اگر ثبت‌نام با این ایمیل امکان‌پذیر باشد، درخواست عضویت ثبت می‌شود. در صورت دریافت ایمیل تأیید، آن را تأیید کنید. ورود پس از تأیید مدیر سامانه امکان‌پذیر است.":"درخواست عضویت ارسال شد. پس از تأیید مدیر سامانه با نام کاربری و رمز عبور وارد شوید.";
+ }catch(err){
+  if(err?.code==="signup_disabled")status.textContent="ثبت‌نام با ایمیل در حال حاضر غیرفعال است. از نام کاربری استفاده کنید یا با مدیر سامانه تماس بگیرید.";
+  else if(err?.status===429)status.textContent="تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.";
+  else if(err?.code==="weak_password")status.textContent="رمز عبور قوی‌تری انتخاب کنید.";
+  else status.textContent="ثبت درخواست انجام نشد. اطلاعات را بررسی کنید و دوباره تلاش کنید.";
+ }finally{button.disabled=false}
+});
 document.querySelectorAll("[data-auth-back]").forEach(x=>x.addEventListener("click",()=>setAuthView("login")));
 $("#resetCancel").addEventListener("click",async()=>{recoveryMode=false;await sb.auth.signOut();user=null;profile=null;history.replaceState(null,"",location.pathname);setAuthView("login");render()});
 $("#forgotPasswordForm").addEventListener("submit",async e=>{
  e.preventDefault();const status=$("#forgotPasswordStatus");status.textContent="در حال ارسال...";
- try{const email=e.target.elements.email.value.trim();const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+"?auth=recovery"});if(error)throw error;status.textContent="اگر ایمیل در سامانه ثبت شده باشد، لینک بازیابی ارسال می‌شود. پوشه Spam را هم بررسی کنید."}catch(err){status.textContent=userFacingError(err)}
+ try{const email=e.target.elements.email.value.trim();if(email.toLowerCase().endsWith(registrationDomain)){status.textContent="برای بازیابی رمز حساب بدون ایمیل با مدیر سامانه تماس بگیرید.";return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+"?auth=recovery"});if(error)throw error;status.textContent="اگر ایمیل در سامانه ثبت شده باشد، لینک بازیابی ارسال می‌شود. پوشه Spam را هم بررسی کنید."}catch(err){status.textContent=userFacingError(err)}
 });
 $("#recoveryForm").addEventListener("submit",async e=>{
  e.preventDefault();const status=$("#recoveryStatus"),button=e.target.querySelector('button[type="submit"]');
@@ -639,7 +677,7 @@ $("#recoveryForm").addEventListener("submit",async e=>{
  e.target.reset();recoveryMode=false;await sb.auth.signOut();user=null;profile=null;history.replaceState(null,"",location.pathname);setAuthView("login");$("#authMessage").textContent="رمز جدید ثبت شد. حالا با رمز جدید وارد شوید.";render();
  }catch(err){status.textContent=userFacingError(err)}finally{button.disabled=false}
 });
-$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.target,msg=$("#authMessage"),button=f.querySelector('button[type="submit"]');if(button.disabled)return;msg.textContent="در حال بررسی اطلاعات ورود...";button.disabled=true;try{const {data,error}=await sb.auth.signInWithPassword({email:f.elements.username.value.trim(),password:f.elements.password.value});if(error)throw error;user=data.user;visitOwner="";visitAt=null;await load();if(!profile?.is_approved){msg.textContent="حساب شما هنوز توسط مدیر تأیید نشده است.";return}msg.textContent="";f.reset();show("home","replace")}catch(err){fail(err)}finally{button.disabled=false}});
+$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.target,msg=$("#authMessage"),button=f.querySelector('button[type="submit"]');if(button.disabled)return;msg.textContent="در حال بررسی اطلاعات ورود...";button.disabled=true;try{const {data,error}=await sb.auth.signInWithPassword({email:authEmail(f.elements.username.value),password:f.elements.password.value});if(error)throw error;user=data.user;visitOwner="";visitAt=null;await load();if(!profile?.is_approved){msg.textContent="حساب شما هنوز توسط مدیر تأیید نشده است.";return}msg.textContent="";f.reset();show("home","replace")}catch(err){fail(err)}finally{button.disabled=false}});
 $("#headerLogout").addEventListener("click",()=>action(async()=>{await run(sb.auth.signOut());user=null;selected=null;history.replaceState(null,"",location.href);show("home","none")}));$("#headerLogin").addEventListener("click",()=>setAuthView("login"));
 
 for(const id of ["publishProjectSelect"]){document.getElementById(id)?.addEventListener("change",e=>{selected=e.target.value?Number(e.target.value):null;render()});}
