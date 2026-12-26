@@ -52,7 +52,7 @@ const canEditProject=p=>!!(p&&!p.deleted_at&&profile?.is_approved&&(profile.is_a
 const editable=p=>p&&["draft","rejected"].includes(p.workflow_status)&&canEditProject(p);
 const permissionLabels={home:"صفحه اصلی",center:"مرکز پروژه",create:"ایجاد پروژه",charter:"منشور پروژه",schedule:"زمان‌بندی",tasks:"کارتابل وظایف",approvals:"کارتابل تأییدات",publish:"انتشار پروژه",list:"فهرست پروژه‌ها",trash:"پروژه‌های حذف‌شده",users:"مدیریت کاربران"};
 const defaultPermission=k=>["home","center","charter","schedule","list","tasks"].includes(k)||(k==="create"&&profile?.role==="support");
-const hasPermission=k=>k==="approvals"?!!(user&&profile?.is_approved):["projectServerSettings","siteSettings","projectAudit","taskAudit"].includes(k)?hasPermission("users"):["projectDetailPage","projectStatusPage"].includes(k)?hasPermission("center"):!!(user&&profile?.is_approved&&(profile.is_admin||(k!=="users"&&(Object.hasOwn(permissionOverrides,k)?permissionOverrides[k]:defaultPermission(k)))));
+const hasPermission=k=>k==="approvals"?!!(user&&profile?.is_approved):["projectServerSettings","siteSettings","projectAudit","taskAudit"].includes(k)?hasPermission("users"):["projectDetailPage","projectStatusPage"].includes(k)?hasPermission("center"):!!(user&&profile?.is_approved&&(profile.is_admin||(!["users","trash","admin"].includes(k)&&(Object.hasOwn(permissionOverrides,k)?permissionOverrides[k]:defaultPermission(k)))));
 const canCreateProjects=()=>!!hasPermission("create");
 const canEdit=()=>!!((profile?.is_approved&&(profile.is_admin||profile.role==="support"))||editableProjectIds.size);
 const canApprove=()=>profile?.is_approved&&profile.is_admin;
@@ -534,7 +534,7 @@ $("#usersScopeSave").addEventListener("click",async()=>{
  }
  await refreshAdminUsers();msg.textContent=errors.length?"بعضی تغییرات ثبت نشد: "+errors.join("؛ "):"✓ تغییرات ذخیره شدند.";
 });
-const permKeys=Object.keys(permissionLabels).filter(k=>k!=="users");
+const permKeys=Object.keys(permissionLabels).filter(k=>k!=="users"&&k!=="trash");
 function updatePermissionSelectAll(){const inputs=[...document.querySelectorAll("#permissionModalGrid input")],n=inputs.filter(x=>x.checked).length,all=$("#permissionSelectAll");all.checked=n===inputs.length;all.indeterminate=n>0&&n<inputs.length;$("#permissionCount").textContent=n+" از "+inputs.length+" دسترسی"}
 function closePermissionModal(){editingPermissionsUser=null;$("#permissionModal").hidden=true;document.body.style.overflow=""}
 function openPermissionModal(id){
@@ -556,7 +556,7 @@ $("#permissionSelectAll").addEventListener("change",e=>{document.querySelectorAl
 $("#permissionModalGrid").addEventListener("change",updatePermissionSelectAll);
 $("#permissionModalSave").addEventListener("click",async()=>{
  if(!editingPermissionsUser)return;const btn=$("#permissionModalSave"),status=$("#permissionModalStatus"),id=editingPermissionsUser;
- const permissions=Object.fromEntries([...document.querySelectorAll("[data-modal-permission]")].map(x=>[x.dataset.modalPermission,x.checked]));permissions.users=false;
+ const permissions=Object.fromEntries([...document.querySelectorAll("[data-modal-permission]")].map(x=>[x.dataset.modalPermission,x.checked]));permissions.users=false;permissions.trash=false;
  btn.disabled=true;status.textContent="در حال ذخیره دسترسی‌ها...";
  try{await adminRequest({action:"permissions",id,permissions});closePermissionModal();$("#userAdminStatus").textContent="✓ دسترسی‌ها ذخیره شدند";await refreshAdminUsers()}catch(err){status.textContent=userFacingError(err,"تغییرات ذخیره نشد. دوباره تلاش کنید.")}finally{btn.disabled=false}
 });
