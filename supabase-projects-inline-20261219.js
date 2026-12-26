@@ -118,6 +118,7 @@ if(canEdit()&&hasPermission("schedule")){const result=await sb.rpc("pm_schedule_
 if(canCreateProjects()||(canEdit()&&hasPermission("charter"))){const result=await sb.rpc("pm_project_managers");managerDirectory=result.data||[];managerDirectoryError=result.error?.message||"";}
 await refreshInbox(false);
 render();
+if(canApprove())refreshMembershipNotifications();
 if(document.querySelector(".page#users.active"))refreshAdminUsers();
 }
 async function refreshInbox(draw=true){const generation=++inboxRequest,uid=user?.id;assignmentError="";if(!uid||!hasPermission("tasks")){inbox=[];drawTaskBadge();if(draw)renderTaskInbox(current());return false}let result;try{for(let attempt=0;attempt<3;attempt++){result=await sb.rpc("pm_my_inbox");if(!result.error||!/network|fetch|timeout/i.test(result.error.message||""))break;await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));}}catch(error){result={error}}if(generation!==inboxRequest||user?.id!==uid)return;if(!result?.error)inbox=result?.data||[];drawTaskBadge();assignmentError=result?.error?userFacingError(result.error,"دوباره تلاش کنید."):"";if(draw)renderTaskInbox(current());return !result?.error;}
@@ -140,7 +141,7 @@ function initProjectLayout(){
 function initSettingsMenu(){
  const gear=$("#adminNav");gear.dataset.page="siteSettings";gear.textContent="⚙";gear.title="تنظیمات";
  const main=$("#home").parentElement;
- const site=document.createElement("section");site.id="siteSettings";site.className="page";site.innerHTML='<div class="actions"><button type="button" class="secondary" data-page="home">بازگشت به صفحه اصلی</button></div><h2>تنظیمات</h2><div class="panel ifa-settings-list"><button type="button" class="secondary" data-page="users">مدیریت کاربران</button></div>';
+ const site=document.createElement("section");site.id="siteSettings";site.className="page";site.innerHTML='<div class="actions"><button type="button" class="secondary" data-page="home">بازگشت به صفحه اصلی</button></div><h2>تنظیمات</h2><div class="panel ifa-settings-list"><button type="button" class="secondary" data-page="users" id="membershipUsersButton">مدیریت کاربران</button></div>';
  const theme=$("#themeToggle"),appearance=theme.closest(".panel");site.append(appearance);main.append(site);
  $("#users h2").textContent="مدیریت کاربران";
  initAuditPages(main);
@@ -326,6 +327,40 @@ async function refreshApprovalNotifications(){
  }catch(err){console.warn("Approval count refresh failed",err)}finally{approvalRefreshBusy=false}
 }
 
+let membershipBadgeState={owner:null,count:0},membershipBadgeBusy=false,membershipBadgeGeneration=0;
+function drawMembershipBadge(){
+ const eligible=!!(!recoveryMode&&user&&canApprove());
+ const count=eligible&&membershipBadgeState.owner===user.id?membershipBadgeState.count:0;
+ const localized=count.toLocaleString("fa-IR");
+ for(const [selector,label] of [["#adminNav","تنظیمات"],["#membershipUsersButton","مدیریت کاربران"]]){
+  const button=$(selector);if(!button)continue;
+  let badge=button.querySelector(".membership-notification-count");
+  if(!eligible){badge?.remove();button.title=label;button.setAttribute("aria-label",label);continue}
+  if(!badge){badge=document.createElement("span");badge.className="membership-notification-count";badge.setAttribute("aria-hidden","true");button.append(badge)}
+  badge.hidden=count===0;badge.textContent=count?localized:"";
+  button.title=count?label+" — "+localized+" حساب تأییدنشده":label;
+  button.setAttribute("aria-label",button.title);
+ }
+}
+function setMembershipBadge(owner,count){
+ if(!user||owner!==user.id||!canApprove()||recoveryMode)return;
+ membershipBadgeGeneration++;
+ membershipBadgeState={owner,count:Number.isSafeInteger(count)&&count>0?count:0};
+ drawMembershipBadge();
+}
+async function refreshMembershipNotifications(){
+ if(membershipBadgeBusy||document.hidden||recoveryMode||!user||!canApprove()){drawMembershipBadge();return}
+ const owner=user.id,request=++membershipBadgeGeneration;membershipBadgeBusy=true;
+ try{
+  const result=await adminRequest({action:"pending_count"});
+  if(request!==membershipBadgeGeneration||user?.id!==owner||!canApprove())return;
+  setMembershipBadge(owner,result.count);
+ }catch(err){
+  if(request===membershipBadgeGeneration&&user?.id===owner){membershipBadgeState={owner:null,count:0};drawMembershipBadge()}
+  console.warn("Membership count refresh failed");
+ }finally{membershipBadgeBusy=false}
+}
+
 function fillManagerSelect(sel,value,legacyName){
  if(!sel)return;
  const counts={};for(const u of managerDirectory)counts[u.full_name]=(counts[u.full_name]||0)+1;
@@ -352,7 +387,7 @@ function positionProjectToolbar(p){
 function render(){initProjectLayout();
 if(!projects.some(p=>String(p.id)===String(selected)))selected=null;
 const p=current(),st=p?.workflow_status||"draft";$("#projectDetails").hidden=!p;$("#centerPhaseRows").closest(".panel").hidden=true;
-const authorized=!!(!recoveryMode&&user&&profile?.is_approved);if(!authorized){visitOwner="";visitAt=null}else if(visitOwner!==user.id||!visitAt){visitOwner=user.id;visitAt=new Date()}const displayName=authorized?(validDisplayName(user.user_metadata?.display_name)||validDisplayName(profile.full_name)||validDisplayName(user.user_metadata?.full_name)):"";$("#userLabel").textContent=authorized?(displayName||"کاربر"):"";const welcomeName=$("#ifaWelcomeName");if(welcomeName)welcomeName.textContent=authorized?(displayName?`${displayName}، خوش آمدید`:"خوش آمدید"):"";const welcomeRole=$("#ifaWelcomeRole");if(welcomeRole)welcomeRole.textContent=authorized?(profile.is_admin?"مدیر سامانه":({responsible:"کاربر عادی",employer:"کارفرما",support:"پشتیبان"}[profile.role]||"")):"";const welcomeLogin=$("#ifaWelcomeLogin");if(welcomeLogin){let label="";try{const last=visitAt;if(authorized&&last&&!Number.isNaN(last.getTime())){const fmt=new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",year:"numeric",month:"long",day:"numeric"}),today=fmt.format(new Date()),day=fmt.format(last),time=new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit",hour12:false}).format(last);label="آخرین مراجعه: "+(day===today?"امروز":day)+"، ساعت "+time}}catch(err){console.warn("Welcome time unavailable",err)}welcomeLogin.textContent=label;if(welcomeLogin.parentElement)welcomeLogin.parentElement.hidden=!label;}const nameForm=$("#ifaDisplayNameForm");if(nameForm)nameForm.hidden=!authorized||!!displayName;renderPersonalNotes(authorized);$("#adminNav").style.display=canApprove()?"block":"none";document.querySelectorAll("[data-page],[data-jump]").forEach(el=>{const key=el.dataset.page||el.dataset.jump;el.hidden=!hasPermission(key);el.style.display=hasPermission(key)?"":"none"});document.querySelectorAll(".page.active").forEach(el=>{if(!hasPermission(el.id))el.classList.remove("active")});if(authorized&&!document.querySelector(".page.active")){const first=Object.keys(permissionLabels).find(hasPermission);if(first)$("#"+first)?.classList.add("active")}$("#headerLogout").style.display="none";$("#headerLogin").style.display=authorized?"none":"inline-block";$("#authScreen").hidden=authorized;document.querySelector(".layout").style.visibility=authorized?"visible":"hidden";document.querySelector("header").style.visibility=authorized?"visible":"hidden";if(user&&!authorized&&!recoveryMode)$("#authMessage").textContent="حساب شما هنوز تأیید نشده است.";else if(!user&&!recoveryMode)$("#authMessage").textContent="";if(!authorized){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id==="home"));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.page==="home"))}
+const authorized=!!(!recoveryMode&&user&&profile?.is_approved);if(!authorized){visitOwner="";visitAt=null}else if(visitOwner!==user.id||!visitAt){visitOwner=user.id;visitAt=new Date()}const displayName=authorized?(validDisplayName(user.user_metadata?.display_name)||validDisplayName(profile.full_name)||validDisplayName(user.user_metadata?.full_name)):"";$("#userLabel").textContent=authorized?(displayName||"کاربر"):"";const welcomeName=$("#ifaWelcomeName");if(welcomeName)welcomeName.textContent=authorized?(displayName?`${displayName}، خوش آمدید`:"خوش آمدید"):"";const welcomeRole=$("#ifaWelcomeRole");if(welcomeRole)welcomeRole.textContent=authorized?(profile.is_admin?"مدیر سامانه":({responsible:"کاربر عادی",employer:"کارفرما",support:"پشتیبان"}[profile.role]||"")):"";const welcomeLogin=$("#ifaWelcomeLogin");if(welcomeLogin){let label="";try{const last=visitAt;if(authorized&&last&&!Number.isNaN(last.getTime())){const fmt=new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",year:"numeric",month:"long",day:"numeric"}),today=fmt.format(new Date()),day=fmt.format(last),time=new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit",hour12:false}).format(last);label="آخرین مراجعه: "+(day===today?"امروز":day)+"، ساعت "+time}}catch(err){console.warn("Welcome time unavailable",err)}welcomeLogin.textContent=label;if(welcomeLogin.parentElement)welcomeLogin.parentElement.hidden=!label;}const nameForm=$("#ifaDisplayNameForm");if(nameForm)nameForm.hidden=!authorized||!!displayName;renderPersonalNotes(authorized);$("#adminNav").style.display=canApprove()?"block":"none";drawMembershipBadge();document.querySelectorAll("[data-page],[data-jump]").forEach(el=>{const key=el.dataset.page||el.dataset.jump;el.hidden=!hasPermission(key);el.style.display=hasPermission(key)?"":"none"});document.querySelectorAll(".page.active").forEach(el=>{if(!hasPermission(el.id))el.classList.remove("active")});if(authorized&&!document.querySelector(".page.active")){const first=Object.keys(permissionLabels).find(hasPermission);if(first)$("#"+first)?.classList.add("active")}$("#headerLogout").style.display="none";$("#headerLogin").style.display=authorized?"none":"inline-block";$("#authScreen").hidden=authorized;document.querySelector(".layout").style.visibility=authorized?"visible":"hidden";document.querySelector("header").style.visibility=authorized?"visible":"hidden";if(user&&!authorized&&!recoveryMode)$("#authMessage").textContent="حساب شما هنوز تأیید نشده است.";else if(!user&&!recoveryMode)$("#authMessage").textContent="";if(!authorized){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id==="home"));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.page==="home"))}
 $("#selectedProject").innerHTML='<option value="">انتخاب پروژه</option>'+projects.map(x=>'<option value="'+x.id+'">'+safe(x.name)+'</option>').join("");
 if(p)$("#selectedProject").value=String(p.id);
 $("#stats").innerHTML=[["کل پروژه‌ها",projects.length,"all"],["منتشرشده",projects.filter(x=>x.workflow_status==="published").length,"published"],["در انتظار تأیید",projects.filter(x=>x.workflow_status==="pending").length,"pending"]].map(([a,b,filter])=>'<button type="button" class="metric" data-dashboard-filter="'+filter+'" aria-label="نمایش '+a+'" style="width:100%;text-align:inherit;cursor:pointer;font:inherit"><span>'+a+'</span><strong>'+b+'</strong></button>').join("");
@@ -452,6 +487,7 @@ async function refreshAdminUsers(){
  try{
  const [result,scope]=await Promise.all([adminRequest({action:"list"}),run(sb.rpc("pm_admin_scope_users"))]);
  adminUsersCache=result.users;adminScopeCache=new Map((scope||[]).map(x=>[x.user_id,x]));
+ setMembershipBadge(user?.id,result.users.filter(u=>!u.is_approved).length);
  $("#usersTable").innerHTML=result.users.map(u=>{
  const access=adminScopeCache.get(u.id);if(!access)throw Error("مجوز کاربر دریافت نشد");
  const disabled=u.is_admin?"disabled":"";
@@ -773,7 +809,7 @@ scheduleForm.addEventListener("submit",async e=>{e.preventDefault();if(scheduleS
 },"فعالیت ذخیره شد");}finally{scheduleSaving=false;}});
 async function sendForApproval(p){if(!hasPermission("charter")||!editable(p))return;if(unsavedProjectForm())return notifyResult("ابتدا تغییرات فرم باز را ذخیره یا لغو کنید.",true);if(!p.manager_user_id){alert("ابتدا مدیر پروژه را در ویرایش منشور از فهرست کاربران انتخاب و ذخیره کنید.");return;}if(!confirm("برای انتشار، ابتدا تأیید مدیر پروژه لازم است. پروژه برای تأیید ارسال شود؟"))return;await action(async()=>{const rows=await run(sb.from("projects").update({workflow_status:"pending"}).eq("id",p.id).eq("workflow_status",p.workflow_status).select("id"));if(rows?.length!==1)throw Error("ارسال انجام نشد");},"پروژه برای تأیید مدیر ارسال شد.");}
 ["publishScheduleButton","publishApprovalsButton"].forEach(id=>document.getElementById(id)?.addEventListener("click",()=>{if(!canPublish())return alert("مجوز انتشار ندارید");alert("انتشار این بخش فعلاً در دسترس نیست.")}));$("#publishProject").addEventListener("click",e=>publishSavedProject(current(),e.currentTarget));
-setInterval(refreshTaskNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTaskNotifications()});window.addEventListener("focus",refreshTaskNotifications);setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);
+setInterval(refreshTaskNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshTaskNotifications()});window.addEventListener("focus",refreshTaskNotifications);setInterval(refreshApprovalNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshApprovalNotifications()});window.addEventListener("focus",refreshApprovalNotifications);setInterval(refreshMembershipNotifications,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshMembershipNotifications()});window.addEventListener("focus",refreshMembershipNotifications);
 let authInitialized=false;
 const finishAuthBoot=()=>{const boot=$("#authBoot");if(boot)boot.hidden=true;authInitialized=true};
 const banner=new Image();banner.onload=()=>document.querySelector(".auth-backdrop")?.classList.add("image-ready");banner.src="home-banner.png";try{const {data,error}=await sb.auth.getUser();if(error&&/invalid.*token|session.*missing/i.test(error.message||""))await sb.auth.signOut();user=data?.user||null;if(recoveryMode||new URLSearchParams(location.search).get("auth")==="recovery"){showRecovery();return}await load()}catch(e){user=null;profile=null;try{render()}catch(renderError){console.error("Startup render failed",renderError);const screen=$("#authScreen");if(screen)screen.hidden=false;const layout=$(".layout"),header=$("header");if(layout)layout.style.visibility="hidden";if(header)header.style.visibility="hidden"}fail(e)}finally{finishAuthBoot()}
